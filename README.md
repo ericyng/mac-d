@@ -15,8 +15,26 @@ A native macOS app for reading and editing Markdown files in an Obsidian-style v
 - Auto-save (1.5s debounce) plus manual Save (⌘S)
 - Create, delete, rename notes
 - Search notes
+- Live file watching: external changes from Obsidian, iCloud, or another editor refresh the vault and reload the open note (FSEvents, debounced)
 - Menu bar extra: Show MacD, New Quick Note (⇧⌘N), Quit
 - Custom app icon (see `Icon/`)
+
+## Performance
+
+Vault work stays off the main thread so the UI never blocks:
+
+- Vault scans run on a background task; results are merged into existing `Note`
+  objects so loaded content and selection survive a rescan.
+- Note content is read asynchronously when selected (a spinner shows in the
+  editor while a large or iCloud-hosted file loads).
+- Tags and `[[wikilink]]` targets are cached per note and invalidated only when
+  the note changes.
+- The backlink graph is indexed and results are cached per target, so rendering
+  the editor is O(1) in vault size instead of re-scanning every note.
+- Folder/tag filtering is precomputed on change instead of recomputed in view
+  bodies.
+- Writes we make ourselves are suppressed briefly in the watcher so autosave
+  doesn't trigger a rescan loop.
 
 ## Icon
 
@@ -40,3 +58,6 @@ MACD_VAULT=/path/to/vault /path/to/MacD.app/Contents/MacOS/MacD
 # or
 /path/to/MacD.app/Contents/MacOS/MacD --vault /path/to/vault
 ```
+
+`--vault` / `MACD_VAULT` takes precedence over the saved bookmark, so dev runs
+always open the vault you asked for.

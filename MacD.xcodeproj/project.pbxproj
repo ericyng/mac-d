@@ -10,12 +10,14 @@
 		01D6D1D7D174275B51D9B9D6 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AA8F97C42E2C2AE427080F7 /* SidebarView.swift */; };
 		0771F5405F1879E976CD6A05 /* NoteListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0E36C593F25A01DFE00F6D2 /* NoteListView.swift */; };
 		2C4739AEFD8A0548028D1DB7 /* MarkdownUI in Frameworks */ = {isa = PBXBuildFile; productRef = 4DD00625F155386751C516C6 /* MarkdownUI */; };
+		2C61DC18DC681E60AE476240 /* VaultWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC8304222D4257E00B14BBD4 /* VaultWatcher.swift */; };
 		4C958F69B323841D01369E48 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9215C8BDD217EF322FE18011 /* ContentView.swift */; };
 		6A0A33924E5A043CCD136FD9 /* EditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74DFF3125279589CD50D794C /* EditorView.swift */; };
 		6A5F4F79D2505D3B4FC83DA7 /* VaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DB635EE2DE959EB493BC9EE /* VaultStore.swift */; };
 		AC8E343E067045EEED82DC66 /* Note.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF157CD1CAB0F20BD651975 /* Note.swift */; };
 		BD3419E20B00EDFC7E379BD1 /* CommandPaletteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2A3C816E21A9B54123E7E06 /* CommandPaletteView.swift */; };
 		C1048A18D63D5C81F204E0FC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CF4AF6807A45E9F58051B534 /* Assets.xcassets */; };
+		E4D172215A4D5C70EBA70D92 /* VaultScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = D17F11D6F49BFD48769406E7 /* VaultScanner.swift */; };
 		E802A82F80B8D0591D05B999 /* MacDApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE09FB8F03D6DA71E31D7964 /* MacDApp.swift */; };
 		FEC16A3EEFB574DC62CFD196 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83E6CD2AFEAC15E784D77144 /* WelcomeView.swift */; };
 /* End PBXBuildFile section */
@@ -31,6 +33,8 @@
 		AAF157CD1CAB0F20BD651975 /* Note.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Note.swift; sourceTree = "<group>"; };
 		B0E36C593F25A01DFE00F6D2 /* NoteListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteListView.swift; sourceTree = "<group>"; };
 		CF4AF6807A45E9F58051B534 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		D17F11D6F49BFD48769406E7 /* VaultScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultScanner.swift; sourceTree = "<group>"; };
+		EC8304222D4257E00B14BBD4 /* VaultWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultWatcher.swift; sourceTree = "<group>"; };
 		EE09FB8F03D6DA71E31D7964 /* MacDApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDApp.swift; sourceTree = "<group>"; };
 		F2A3C816E21A9B54123E7E06 /* CommandPaletteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandPaletteView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -72,6 +76,15 @@
 			);
 			sourceTree = "<group>";
 		};
+		76CEFBDCCF0986B6B062A5EB /* Utilities */ = {
+			isa = PBXGroup;
+			children = (
+				D17F11D6F49BFD48769406E7 /* VaultScanner.swift */,
+				EC8304222D4257E00B14BBD4 /* VaultWatcher.swift */,
+			);
+			path = Utilities;
+			sourceTree = "<group>";
+		};
 		D547BC16DC15B8404888D5CE /* MacD */ = {
 			isa = PBXGroup;
 			children = (
@@ -79,6 +92,7 @@
 				716B615B8B6C9E79B8427650 /* MacD.entitlements */,
 				EE09FB8F03D6DA71E31D7964 /* MacDApp.swift */,
 				5FF806C5D071634527A579E8 /* Models */,
+				76CEFBDCCF0986B6B062A5EB /* Utilities */,
 				F31360822398165DCB0EA390 /* Views */,
 			);
 			path = MacD;
@@ -176,7 +190,9 @@
 				AC8E343E067045EEED82DC66 /* Note.swift in Sources */,
 				0771F5405F1879E976CD6A05 /* NoteListView.swift in Sources */,
 				01D6D1D7D174275B51D9B9D6 /* SidebarView.swift in Sources */,
+				E4D172215A4D5C70EBA70D92 /* VaultScanner.swift in Sources */,
 				6A5F4F79D2505D3B4FC83DA7 /* VaultStore.swift in Sources */,
+				2C61DC18DC681E60AE476240 /* VaultWatcher.swift in Sources */,
 				FEC16A3EEFB574DC62CFD196 /* WelcomeView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

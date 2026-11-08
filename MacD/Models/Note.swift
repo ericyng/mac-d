@@ -17,17 +17,40 @@ final class Note: ObservableObject, Identifiable, Hashable {
     let id: URL
     let url: URL
     @Published var title: String
-    @Published var frontmatter: [FrontmatterEntry] = []
-    @Published var body: String = ""
+    @Published var frontmatter: [FrontmatterEntry] = [] {
+        didSet { invalidateDerivedCache() }
+    }
+    @Published var body: String = "" {
+        didSet { invalidateDerivedCache() }
+    }
     @Published var isLoaded: Bool = false
+    @Published var isLoading: Bool = false
     @Published var isDirty: Bool = false
     var folder: String
+    /// Modification date at the time the note was last read from disk. Used to
+    /// detect external edits without re-reading the file.
+    var modifiedAt: Date?
+
+    private var cachedTags: [String]?
+    private var cachedWikilinkTargets: Set<String>?
+
+    // NSRegularExpression is immutable and thread-safe once built, so share one
+    // instance instead of compiling a pattern for every note on every render.
+    private static let tagRegex =
+        try! NSRegularExpression(pattern: "#([A-Za-z0-9_/-]+)")
+    private static let wikilinkRegex =
+        try! NSRegularExpression(pattern: "\\[\\[([^\\]\\|#\\n]+)")
 
     init(url: URL, folder: String) {
         self.id = url
         self.url = url
         self.title = url.deletingPathExtension().lastPathComponent
         self.folder = folder
+    }
+
+    private func invalidateDerivedCache() {
+        cachedTags = nil
+        cachedWikilinkTargets = nil
     }
 
     /// Full file content (frontmatter + body).
@@ -74,34 +97,56 @@ final class Note: ObservableObject, Identifiable, Hashable {
         return (entries, body)
     }
 
+    /// Tags from frontmatter plus inline `#tags`. Cached until the note changes.
     var tags: [String] {
+        if let cachedTags { return cachedTags }
+        let result = Self.computeTags(frontmatter: frontmatter, body: body)
+        cachedTags = result
+        return result
+    }
+
+    private static func computeTags(frontmatter: [FrontmatterEntry], body: String) -> [String] {
+        guard !frontmatter.isEmpty || !body.isEmpty else { return [] }
         var result = Set<String>()
         for entry in frontmatter where entry.key.lowercased() == "tags" {
             let cleaned = entry.value
                 .trimmingCharacters(in: .whitespaces)
                 .trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
-            for part in cleaned.split(separator: ",") {
+            for part in cleaned.split(whereSeparator: { $0 == "," || $0 == " " }) {
                 let t = part.trimmingCharacters(in: .whitespaces)
                     .trimmingCharacters(in: CharacterSet(charactersIn: "#"))
                 if !t.isEmpty { result.insert(t) }
             }
-            if !cleaned.contains(",") && cleaned.contains(" ") {
-                for part in cleaned.split(separator: " ") {
-                    let t = part.trimmingCharacters(in: .whitespaces)
-                        .trimmingCharacters(in: CharacterSet(charactersIn: "#"))
-                    if !t.isEmpty { result.insert(t) }
-                }
-            }
         }
-        if let regex = try? NSRegularExpression(pattern: "#([A-Za-z0-9_/-]+)") {
-            let matches = regex.matches(in: body, range: NSRange(body.startIndex..., in: body))
-            for m in matches {
-                if let r = Range(m.range(at: 1), in: body) {
-                    result.insert(String(body[r]))
-                }
+        if !body.isEmpty, body.contains("#") {
+            let ns = body as NSString
+            for match in tagRegex.matches(in: body, range: NSRange(location: 0, length: ns.length))
+            where match.numberOfRanges > 1 {
+                result.insert(ns.substring(with: match.range(at: 1)))
             }
         }
         return result.sorted()
+    }
+
+    /// Lowercased `[[wikilink]]` targets referenced by this note.
+    var wikilinkTargets: Set<String> {
+        if let cachedWikilinkTargets { return cachedWikilinkTargets }
+        let result = Self.wikilinkTargets(in: body)
+        cachedWikilinkTargets = result
+        return result
+    }
+
+    static func wikilinkTargets(in body: String) -> Set<String> {
+        guard !body.isEmpty, body.contains("[[") else { return [] }
+        var result = Set<String>()
+        let ns = body as NSString
+        for match in wikilinkRegex.matches(in: body, range: NSRange(location: 0, length: ns.length))
+        where match.numberOfRanges > 1 {
+            let raw = ns.substring(with: match.range(at: 1))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !raw.isEmpty { result.insert(raw.lowercased()) }
+        }
+        return result
     }
 
     static func == (lhs: Note, rhs: Note) -> Bool { lhs.url == rhs.url }

@@ -11,35 +11,42 @@ struct NoteListView: View {
     }
 
     var body: some View {
-        List(selection: $store.selectedNoteID) {
-            ForEach(filtered) { note in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(note.title)
-                        .font(.headline)
-                        .lineLimit(1)
-                    if !note.folder.isEmpty {
-                        Text(note.folder)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+        Group {
+            if store.isLoading && store.notes.isEmpty {
+                // Fallback while the first scan is in flight (ContentView
+                // normally shows this state before the split view appears).
+                ProgressView("Loading vault…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List(selection: $store.selectedNoteID) {
+                    ForEach(filtered) { note in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(note.title)
+                                .font(.headline)
+                                .lineLimit(1)
+                            if !note.folder.isEmpty {
+                                Text(note.folder)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        .tag(note.id)
+                        .contextMenu {
+                            Button("Rename…") { /* placeholder */ }
+                            Divider()
+                            Button("Delete", role: .destructive) { store.delete(note) }
+                        }
                     }
                 }
-                .tag(note.id)
-                .contextMenu {
-                    Button("Rename…") { /* placeholder */ }
-                    Divider()
-                    Button("Delete", role: .destructive) { store.delete(note) }
+                .overlay {
+                    if filtered.isEmpty {
+                        ContentUnavailableView("No Notes", systemImage: "doc.text", description: Text("Create a note with +"))
+                    }
                 }
             }
         }
         .searchable(text: $searchText, prompt: "Search notes")
-        .overlay {
-            if store.isLoading {
-                ProgressView()
-            } else if filtered.isEmpty {
-                ContentUnavailableView("No Notes", systemImage: "doc.text", description: Text("Create a note with +"))
-            }
-        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -56,8 +63,9 @@ struct NoteListView: View {
                 }
             }
         }
-        .onChange(of: store.selectedNote) { _, new in
-            if let n = new { store.loadContent(n) }
+        .onChange(of: store.selectedNoteID) { _, id in
+            guard let id, let note = store.note(with: id) else { return }
+            store.loadContent(note)
         }
     }
 }

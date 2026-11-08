@@ -9,6 +9,15 @@ struct ContentView: View {
         Group {
             if store.vaultURL == nil {
                 WelcomeView(store: store)
+            } else if store.isLoading && store.notes.isEmpty {
+                // Show progress until the first scan lands so the split view
+                // isn't created empty and then populated in one big batch.
+                VStack(spacing: 12) {
+                    ProgressView()
+                    Text("Loading \(store.vaultURL?.lastPathComponent ?? "vault")…")
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 NavigationSplitView(columnVisibility: $columnVisibility) {
                     SidebarView(store: store)

@@ -30,7 +30,15 @@ struct EditorView: View {
 
             Divider()
 
-            if mode == 0 {
+            if !note.isLoaded {
+                VStack(spacing: 10) {
+                    ProgressView()
+                    Text("Loading \(note.title)…")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if mode == 0 {
                 VStack(spacing: 0) {
                     if showProperties {
                         PropertiesEditor(note: note, markDirty: markDirty)
@@ -49,13 +57,19 @@ struct EditorView: View {
                                 .font(.caption.bold())
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 8)
-                            ForEach(backs) { back in
+                            ForEach(backs.prefix(20)) { back in
                                 Button(back.title) {
                                     store.selectedNoteID = back.url
                                 }
                                 .buttonStyle(.plain)
                                 .foregroundStyle(.blue)
                                 .padding(.horizontal, 8)
+                            }
+                            if backs.count > 20 {
+                                Text("+ \(backs.count - 20) more")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 8)
                             }
                         }
                         .padding(.vertical, 6)
@@ -108,7 +122,9 @@ struct EditorView: View {
     }
 
     private func markDirty() {
-        note.isDirty = true
+        // Avoid publishing on every keystroke once the note is already dirty;
+        // only restart the debounce timer.
+        if !note.isDirty { note.isDirty = true }
         autoSaveTask?.cancel()
         autoSaveTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_500_000_000)
