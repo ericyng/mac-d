@@ -50,7 +50,7 @@ enum VaultScanner {
 
     /// `URL.resolvingSymlinksInPath()` does not resolve every leading symlink
     /// (notably `/tmp`), so use `realpath(3)` for a canonical prefix.
-    private static func realPath(_ url: URL) -> String {
+    static func realPath(_ url: URL) -> String {
         url.withUnsafeFileSystemRepresentation { pointer in
             guard let pointer, let resolved = realpath(pointer, nil) else {
                 return url.standardizedFileURL.path

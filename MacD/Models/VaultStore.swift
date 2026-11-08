@@ -32,6 +32,9 @@ final class VaultStore: ObservableObject {
     /// Sorted backlink results per lowercased target title. Cleared whenever the
     /// link graph changes, so repeated view renders are O(1).
     private var backlinkCache: [String: [Note]] = [:]
+    /// Lowercased note title -> notes, used to resolve `[[wikilinks]]` without
+    /// scanning the whole vault on every click.
+    private var titleIndex: [String: [Note]] = [:]
 
     private var watcher: VaultWatcher?
     private var securityScopedURL: URL?
@@ -45,6 +48,12 @@ final class VaultStore: ObservableObject {
     var selectedNote: Note? {
         guard let id = selectedNoteID else { return nil }
         return noteIndex[id]
+    }
+
+    /// Canonical on-disk root. The scanner uses `realpath`, so note URLs are
+    /// canonical even when the vault was opened through a symlink (`/tmp`).
+    private var vaultRoot: URL? {
+        vaultURL.map { URL(fileURLWithPath: VaultScanner.realPath($0)) }
     }
 
     private var bookmarkData: Data? {
@@ -145,6 +154,7 @@ final class VaultStore: ObservableObject {
         backlinkIndex = [:]
         noteBacklinkTargets = [:]
         backlinkCache = [:]
+        titleIndex = [:]
         selectedNoteID = nil
         selectedFolder = nil
         selectedTag = nil
@@ -216,6 +226,7 @@ final class VaultStore: ObservableObject {
         if let selected = selectedNoteID, index[selected] == nil {
             selectedNoteID = nil
         }
+        rebuildTitleIndex()
         rebuildBacklinks()
         refreshDerived()
         reloadSelectedIfChangedOnDisk()
@@ -288,6 +299,58 @@ final class VaultStore: ObservableObject {
 
     func note(with url: URL) -> Note? {
         noteIndex[url]
+    }
+
+    // MARK: - Wikilinks
+
+    /// Resolves an Obsidian `[[wikilink]]` target to a note. Supports titles,
+    /// vault-relative paths (`Folder/Note`), and `#heading` anchors.
+    func note(matchingWikilink rawTarget: String, from source: Note? = nil) -> Note? {
+        var target = rawTarget.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let hash = target.firstIndex(of: "#") {
+            target = String(target[..<hash])
+        }
+        target = target.trimmingCharacters(in: .whitespaces)
+        if target.lowercased().hasSuffix(".md") {
+            target = String(target.dropLast(3))
+        }
+        guard !target.isEmpty else { return nil }
+
+        if target.contains("/") {
+            let key = target.lowercased()
+            if let exact = notes.first(where: { relativePath(for: $0).lowercased() == key }) {
+                return exact
+            }
+            let name = (target as NSString).lastPathComponent.lowercased()
+            return bestTitleMatch(name, from: source)
+        }
+        return bestTitleMatch(target.lowercased(), from: source)
+    }
+
+    /// Prefers a note in the source note's folder, then the shallowest path, so
+    /// duplicate titles resolve predictably.
+    private func bestTitleMatch(_ key: String, from source: Note?) -> Note? {
+        guard let candidates = titleIndex[key], !candidates.isEmpty else { return nil }
+        if let source,
+           let sameFolder = candidates.first(where: { $0.folder == source.folder }) {
+            return sameFolder
+        }
+        return candidates.min {
+            $0.url.path.localizedCaseInsensitiveCompare($1.url.path) == .orderedAscending
+        }
+    }
+
+    private func relativePath(for note: Note) -> String {
+        note.folder.isEmpty ? note.title : note.folder + "/" + note.title
+    }
+
+    private func rebuildTitleIndex() {
+        var index: [String: [Note]] = [:]
+        index.reserveCapacity(notes.count)
+        for note in notes {
+            index[note.title.lowercased(), default: []].append(note)
+        }
+        titleIndex = index
     }
 
     // MARK: - Content
@@ -365,7 +428,7 @@ final class VaultStore: ObservableObject {
     // MARK: - Mutations
 
     func createNote(inFolder folder: String = "") {
-        guard let root = vaultURL else { return }
+        guard let root = vaultRoot else { return }
         suppressWatcherBriefly()
         let dir = folder.isEmpty ? root : root.appendingPathComponent(folder)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -390,14 +453,70 @@ final class VaultStore: ObservableObject {
         let note = Note(url: url, folder: folder)
         note.isLoaded = true
         note.modifiedAt = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-        noteIndex[url] = note
+        register(note)
+    }
+
+    /// Creates a note for a missing `[[wikilink]]` target, Obsidian-style. If a
+    /// file with that name already exists it is returned instead of overwritten.
+    @discardableResult
+    func createNote(named rawTitle: String, inFolder folder: String = "") -> Note? {
+        guard let root = vaultRoot else { return nil }
+
+        var title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let hash = title.firstIndex(of: "#") {
+            title = String(title[..<hash])
+        }
+        if title.lowercased().hasSuffix(".md") {
+            title = String(title.dropLast(3))
+        }
+        let components = title.split(separator: "/")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        guard var name = components.last else { return nil }
+        name = name.replacingOccurrences(of: ":", with: "-")
+        guard !name.isEmpty else { return nil }
+
+        let folderPath = ([folder] + components.dropLast())
+            .filter { !$0.isEmpty }
+            .joined(separator: "/")
+        let dir = folderPath.isEmpty ? root : root.appendingPathComponent(folderPath)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+
+        let url = dir.appendingPathComponent(name + ".md")
+        if let existing = noteIndex[url] { return existing }
+        if FileManager.default.fileExists(atPath: url.path) {
+            let note = Note(url: url, folder: folderPath)
+            note.modifiedAt = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            register(note)
+            return note
+        }
+
+        suppressWatcherBriefly()
+        do {
+            try "".write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+
+        let note = Note(url: url, folder: folderPath)
+        note.isLoaded = true
+        note.modifiedAt = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        register(note)
+        return note
+    }
+
+    /// Adds a newly created or discovered note to the in-memory indexes.
+    private func register(_ note: Note) {
+        noteIndex[note.url] = note
         notes.append(note)
         sortNotes()
-        if !folder.isEmpty, !folders.contains(folder) {
-            folders.append(folder)
+        if !note.folder.isEmpty, !folders.contains(note.folder) {
+            folders.append(note.folder)
             folders.sort()
         }
-        selectedNoteID = url
+        rebuildTitleIndex()
+        selectedNoteID = note.url
         refreshDerived()
     }
 
@@ -414,6 +533,7 @@ final class VaultStore: ObservableObject {
         noteBacklinkTargets.removeValue(forKey: note.url)
         if selectedNoteID == note.url { selectedNoteID = nil }
         folders = Array(Set(notes.map(\.folder).filter { !$0.isEmpty })).sorted()
+        rebuildTitleIndex()
         rebuildBacklinks()
         refreshDerived()
     }
@@ -438,6 +558,8 @@ final class VaultStore: ObservableObject {
         replacement.body = note.body
         replacement.isLoaded = note.isLoaded
         replacement.modifiedAt = note.modifiedAt
+        replacement.indexedTags = note.indexedTags
+        replacement.indexedModifiedAt = note.indexedModifiedAt
 
         if let index = notes.firstIndex(where: { $0.url == note.url }) {
             notes[index] = replacement
@@ -447,6 +569,7 @@ final class VaultStore: ObservableObject {
         noteBacklinkTargets.removeValue(forKey: note.url)
         sortNotes()
         selectedNoteID = newURL
+        rebuildTitleIndex()
         rebuildBacklinks()
         refreshDerived()
     }

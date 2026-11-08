@@ -15,6 +15,7 @@
 		4C958F69B323841D01369E48 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9215C8BDD217EF322FE18011 /* ContentView.swift */; };
 		6A0A33924E5A043CCD136FD9 /* EditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74DFF3125279589CD50D794C /* EditorView.swift */; };
 		6A5F4F79D2505D3B4FC83DA7 /* VaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DB635EE2DE959EB493BC9EE /* VaultStore.swift */; };
+		94B1D5EA2C150E492F3EBA66 /* WikilinkMarkdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42FBF5EC8DA775241DDC7B29 /* WikilinkMarkdown.swift */; };
 		AC8E343E067045EEED82DC66 /* Note.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF157CD1CAB0F20BD651975 /* Note.swift */; };
 		BD3419E20B00EDFC7E379BD1 /* CommandPaletteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2A3C816E21A9B54123E7E06 /* CommandPaletteView.swift */; };
 		C1048A18D63D5C81F204E0FC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CF4AF6807A45E9F58051B534 /* Assets.xcassets */; };
@@ -25,6 +26,7 @@
 
 /* Begin PBXFileReference section */
 		2AA8F97C42E2C2AE427080F7 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
+		42FBF5EC8DA775241DDC7B29 /* WikilinkMarkdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WikilinkMarkdown.swift; sourceTree = "<group>"; };
 		4DB635EE2DE959EB493BC9EE /* VaultStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultStore.swift; sourceTree = "<group>"; };
 		5A749601A7D6153FBA36F4DF /* MacD.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MacD.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		716B615B8B6C9E79B8427650 /* MacD.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MacD.entitlements; sourceTree = "<group>"; };
@@ -84,6 +86,7 @@
 				D17F11D6F49BFD48769406E7 /* VaultScanner.swift */,
 				E69C3E298BB1E1DD67E374CB /* VaultTagIndexer.swift */,
 				EC8304222D4257E00B14BBD4 /* VaultWatcher.swift */,
+				42FBF5EC8DA775241DDC7B29 /* WikilinkMarkdown.swift */,
 			);
 			path = Utilities;
 			sourceTree = "<group>";
@@ -198,6 +201,7 @@
 				13285F77F93A93D3DD1B1E37 /* VaultTagIndexer.swift in Sources */,
 				2C61DC18DC681E60AE476240 /* VaultWatcher.swift in Sources */,
 				FEC16A3EEFB574DC62CFD196 /* WelcomeView.swift in Sources */,
+				94B1D5EA2C150E492F3EBA66 /* WikilinkMarkdown.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

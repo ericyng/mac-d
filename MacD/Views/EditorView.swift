@@ -77,11 +77,14 @@ struct EditorView: View {
                 }
             } else {
                 ScrollView {
-                    Markdown(note.body)
+                    Markdown(WikilinkMarkdown.preprocess(note.body))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding()
                 }
+                .environment(\.openURL, OpenURLAction { url in
+                    openWikilink(url)
+                })
             }
         }
         .navigationTitle(note.title)
@@ -132,6 +135,30 @@ struct EditorView: View {
                 store.save(note)
             }
         }
+    }
+
+    /// Handles clicks on `[[wikilinks]]` rewritten by `WikilinkMarkdown`.
+    /// Missing targets are created in the source note's folder, like Obsidian.
+    private func openWikilink(_ url: URL) -> OpenURLAction.Result {
+        guard url.scheme == WikilinkMarkdown.scheme,
+              url.host == WikilinkMarkdown.host else {
+            return .systemAction
+        }
+        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        guard let target = components?.queryItems?
+            .first(where: { $0.name == "target" })?.value,
+            !target.isEmpty else {
+            return .handled
+        }
+
+        if let destination = store.note(matchingWikilink: target, from: note) {
+            store.selectedNoteID = destination.url
+            store.loadContent(destination)
+        } else if let created = store.createNote(named: target, inFolder: note.folder) {
+            store.selectedNoteID = created.url
+            store.loadContent(created)
+        }
+        return .handled
     }
 }
 
