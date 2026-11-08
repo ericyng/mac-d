@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		01D6D1D7D174275B51D9B9D6 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AA8F97C42E2C2AE427080F7 /* SidebarView.swift */; };
 		0771F5405F1879E976CD6A05 /* NoteListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0E36C593F25A01DFE00F6D2 /* NoteListView.swift */; };
+		13285F77F93A93D3DD1B1E37 /* VaultTagIndexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E69C3E298BB1E1DD67E374CB /* VaultTagIndexer.swift */; };
 		2C4739AEFD8A0548028D1DB7 /* MarkdownUI in Frameworks */ = {isa = PBXBuildFile; productRef = 4DD00625F155386751C516C6 /* MarkdownUI */; };
 		2C61DC18DC681E60AE476240 /* VaultWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC8304222D4257E00B14BBD4 /* VaultWatcher.swift */; };
 		4C958F69B323841D01369E48 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9215C8BDD217EF322FE18011 /* ContentView.swift */; };
@@ -34,6 +35,7 @@
 		B0E36C593F25A01DFE00F6D2 /* NoteListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteListView.swift; sourceTree = "<group>"; };
 		CF4AF6807A45E9F58051B534 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D17F11D6F49BFD48769406E7 /* VaultScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultScanner.swift; sourceTree = "<group>"; };
+		E69C3E298BB1E1DD67E374CB /* VaultTagIndexer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultTagIndexer.swift; sourceTree = "<group>"; };
 		EC8304222D4257E00B14BBD4 /* VaultWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultWatcher.swift; sourceTree = "<group>"; };
 		EE09FB8F03D6DA71E31D7964 /* MacDApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDApp.swift; sourceTree = "<group>"; };
 		F2A3C816E21A9B54123E7E06 /* CommandPaletteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandPaletteView.swift; sourceTree = "<group>"; };
@@ -80,6 +82,7 @@
 			isa = PBXGroup;
 			children = (
 				D17F11D6F49BFD48769406E7 /* VaultScanner.swift */,
+				E69C3E298BB1E1DD67E374CB /* VaultTagIndexer.swift */,
 				EC8304222D4257E00B14BBD4 /* VaultWatcher.swift */,
 			);
 			path = Utilities;
@@ -192,6 +195,7 @@
 				01D6D1D7D174275B51D9B9D6 /* SidebarView.swift in Sources */,
 				E4D172215A4D5C70EBA70D92 /* VaultScanner.swift in Sources */,
 				6A5F4F79D2505D3B4FC83DA7 /* VaultStore.swift in Sources */,
+				13285F77F93A93D3DD1B1E37 /* VaultTagIndexer.swift in Sources */,
 				2C61DC18DC681E60AE476240 /* VaultWatcher.swift in Sources */,
 				FEC16A3EEFB574DC62CFD196 /* WelcomeView.swift in Sources */,
 			);

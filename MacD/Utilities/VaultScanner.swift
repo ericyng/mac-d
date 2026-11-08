@@ -6,6 +6,7 @@ struct NoteSnapshot: Sendable {
     let url: URL
     let folder: String
     let title: String
+    let modifiedAt: Date?
 }
 
 enum VaultScanner {
@@ -19,7 +20,7 @@ enum VaultScanner {
 
         guard let enumerator = FileManager.default.enumerator(
             at: URL(fileURLWithPath: rootPath),
-            includingPropertiesForKeys: [.isRegularFileKey],
+            includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey],
             options: [.skipsHiddenFiles, .skipsPackageDescendants]
         ) else { return [] }
 
@@ -32,10 +33,12 @@ enum VaultScanner {
             let relative = path.hasPrefix(prefix) ? String(path.dropFirst(prefix.count)) : url.lastPathComponent
             let folder = (relative as NSString).deletingLastPathComponent
             let title = url.deletingPathExtension().lastPathComponent
+            let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
             snapshots.append(NoteSnapshot(
                 url: url,
                 folder: folder == "." ? "" : folder,
-                title: title
+                title: title,
+                modifiedAt: modified
             ))
         }
 

@@ -9,7 +9,7 @@ A native macOS app for reading and editing Markdown files in an Obsidian-style v
 - Three-column layout: folders, note list, editor
 - Edit / Preview toggle, with rich Markdown rendering via [MarkdownUI](https://github.com/gonzalezreal/MarkdownUI) (code blocks, tables, quotes)
 - Obsidian YAML frontmatter parsed into an editable **Properties** panel (add/remove key-value pairs)
-- Tags from frontmatter and inline `#tags`, filterable from the sidebar
+- Tags from frontmatter and inline `#tags`, filterable from the sidebar; the full tag list is indexed in the background at startup without opening notes
 - `[[wikilink]]` backlinks shown under the editor
 - `⌘K` command palette for jumping to notes and running commands
 - Auto-save (1.5s debounce) plus manual Save (⌘S)
@@ -27,6 +27,11 @@ Vault work stays off the main thread so the UI never blocks:
   objects so loaded content and selection survive a rescan.
 - Note content is read asynchronously when selected (a spinner shows in the
   editor while a large or iCloud-hosted file loads).
+- Tags are indexed in the background from a capped head (128 KB) of each file
+  and applied in small batches, so the sidebar is populated at startup without
+  opening every note. Unchanged files are skipped on later rescans.
+- iCloud files that are not downloaded yet are skipped during indexing, so
+  opening a vault never triggers a download storm.
 - Tags and `[[wikilink]]` targets are cached per note and invalidated only when
   the note changes.
 - The backlink graph is indexed and results are cached per target, so rendering

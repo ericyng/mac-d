@@ -30,6 +30,13 @@ final class Note: ObservableObject, Identifiable, Hashable {
     /// Modification date at the time the note was last read from disk. Used to
     /// detect external edits without re-reading the file.
     var modifiedAt: Date?
+    /// Tags discovered by the background indexer from a capped read of the
+    /// file head. Used for notes whose full content has not been loaded yet so
+    /// the sidebar is populated at startup.
+    var indexedTags: [String]?
+    /// Modification date the indexed tags were read at, so rescans can skip
+    /// files that haven't changed.
+    var indexedModifiedAt: Date?
 
     private var cachedTags: [String]?
     private var cachedWikilinkTargets: Set<String>?
@@ -100,12 +107,15 @@ final class Note: ObservableObject, Identifiable, Hashable {
     /// Tags from frontmatter plus inline `#tags`. Cached until the note changes.
     var tags: [String] {
         if let cachedTags { return cachedTags }
+        // Until the note is loaded, fall back to the background indexer's
+        // result instead of caching an empty value computed from no content.
+        if !isLoaded { return indexedTags ?? [] }
         let result = Self.computeTags(frontmatter: frontmatter, body: body)
         cachedTags = result
         return result
     }
 
-    private static func computeTags(frontmatter: [FrontmatterEntry], body: String) -> [String] {
+    nonisolated static func computeTags(frontmatter: [FrontmatterEntry], body: String) -> [String] {
         guard !frontmatter.isEmpty || !body.isEmpty else { return [] }
         var result = Set<String>()
         for entry in frontmatter where entry.key.lowercased() == "tags" {

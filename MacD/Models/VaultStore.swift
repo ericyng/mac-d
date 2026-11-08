@@ -36,6 +36,7 @@ final class VaultStore: ObservableObject {
     private var watcher: VaultWatcher?
     private var securityScopedURL: URL?
     private var scanTask: Task<Void, Never>?
+    private var tagIndexTask: Task<Void, Never>?
     private var scanGeneration = 0
     /// Writes we make ourselves still produce FSEvents. Ignore those for a
     /// moment so autosave doesn't cause a full vault rescan every 1.5 s.
@@ -133,6 +134,8 @@ final class VaultStore: ObservableObject {
 
     private func teardownVaultState() {
         scanTask?.cancel()
+        tagIndexTask?.cancel()
+        tagIndexTask = nil
         scanGeneration += 1
         notes = []
         folders = []
@@ -182,6 +185,7 @@ final class VaultStore: ObservableObject {
             guard !Task.isCancelled, generation == self.scanGeneration else { return }
             self.apply(snapshots)
             self.isLoading = false
+            self.startTagIndexing(snapshots)
         }
     }
 
@@ -239,6 +243,47 @@ final class VaultStore: ObservableObject {
         if let tag = selectedTag, !tag.isEmpty {
             refreshDerived()
         }
+    }
+
+    // MARK: - Tag indexing
+
+    /// Indexes tags for notes that haven't been loaded yet. Runs off the main
+    /// thread and applies results in small batches so the sidebar fills in
+    /// progressively without blocking the UI.
+    private func startTagIndexing(_ snapshots: [NoteSnapshot]) {
+        tagIndexTask?.cancel()
+        let generation = scanGeneration
+
+        // Skip notes that are already loaded (their tags come from content) and
+        // notes whose indexed tags are still current for this file version.
+        let pending = snapshots.filter { snapshot in
+            guard let note = noteIndex[snapshot.url] else { return true }
+            if note.isLoaded { return false }
+            return note.indexedTags == nil || note.indexedModifiedAt != snapshot.modifiedAt
+        }
+        guard !pending.isEmpty else { return }
+
+        tagIndexTask = Task { [weak self] in
+            for await batch in VaultTagIndexer.stream(snapshots: pending) {
+                guard let self, !Task.isCancelled, generation == self.scanGeneration else { return }
+                self.applyIndexedTags(batch.results)
+            }
+            guard let self, !Task.isCancelled, generation == self.scanGeneration else { return }
+            self.log.debug("tag index complete: \(self.allTags.count) tags")
+        }
+    }
+
+    private func applyIndexedTags(_ results: [VaultTagIndexer.Result]) {
+        var changed = false
+        for result in results {
+            guard let note = noteIndex[result.url], !note.isLoaded else { continue }
+            note.indexedModifiedAt = result.modifiedAt
+            if note.indexedTags != result.tags {
+                note.indexedTags = result.tags
+                changed = true
+            }
+        }
+        if changed { refreshTags() }
     }
 
     func note(with url: URL) -> Note? {
