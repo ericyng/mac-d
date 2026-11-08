@@ -22,6 +22,10 @@ struct MacDApp: App {
             }
         }
 
+        Settings {
+            SettingsView()
+        }
+
         MenuBarExtra("MacD", systemImage: "note.text") {
             Button("Show MacD") {
                 NSApplication.shared.activate(ignoringOtherApps: true)
@@ -38,12 +42,14 @@ struct MacDApp: App {
         }
     }
 
+    @MainActor
     private func quickAddNote() {
         let store = VaultStore.shared
         if store.vaultURL == nil {
             store.openVault()
         }
-        store.createNote(inFolder: "")
+        let folder = store.selectedFolder ?? AppSettings.shared.newNoteFolder
+        store.createNote(inFolder: folder)
         NSApplication.shared.activate(ignoringOtherApps: true)
     }
 }

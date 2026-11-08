@@ -2,6 +2,8 @@ import SwiftUI
 
 struct SidebarView: View {
     @ObservedObject var store: VaultStore
+    @ObservedObject var settings: AppSettings
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         List {
@@ -12,9 +14,9 @@ struct SidebarView: View {
                 Label("All Notes", systemImage: "tray.full")
             }
             .buttonStyle(.plain)
-            .listRowBackground(store.selectedFolder == nil && store.selectedTag == nil ? Color.accentColor.opacity(0.2) : Color.clear)
+            .listRowBackground(store.selectedFolder == nil && store.selectedTag == nil ? settings.tint.opacity(0.2) : Color.clear)
 
-            if !store.folders.isEmpty {
+            if settings.showFoldersSection && !store.folders.isEmpty {
                 Section("Folders") {
                     ForEach(store.folders, id: \.self) { folder in
                         Button {
@@ -24,12 +26,12 @@ struct SidebarView: View {
                             Label(folder, systemImage: "folder")
                         }
                         .buttonStyle(.plain)
-                        .listRowBackground(store.selectedFolder == folder ? Color.accentColor.opacity(0.2) : Color.clear)
+                        .listRowBackground(store.selectedFolder == folder ? settings.tint.opacity(0.2) : Color.clear)
                     }
                 }
             }
 
-            if !store.allTags.isEmpty {
+            if settings.showTagsSection && !store.allTags.isEmpty {
                 Section("Tags") {
                     ForEach(store.allTags, id: \.self) { tag in
                         Button {
@@ -39,7 +41,7 @@ struct SidebarView: View {
                             Label("#\(tag)", systemImage: "tag")
                         }
                         .buttonStyle(.plain)
-                        .listRowBackground(store.selectedTag == tag ? Color.accentColor.opacity(0.2) : Color.clear)
+                        .listRowBackground(store.selectedTag == tag ? settings.tint.opacity(0.2) : Color.clear)
                     }
                 }
             }
@@ -53,6 +55,8 @@ struct SidebarView: View {
                     Divider()
                     Button("Reload") { store.loadNotes() }
                     Button("Close Vault", role: .destructive) { store.closeVault() }
+                    Divider()
+                    Button("Settings…") { openSettings() }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }

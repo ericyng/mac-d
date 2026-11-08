@@ -4,10 +4,12 @@ import SwiftUI
 struct EditorView: View {
     @ObservedObject var note: Note
     @ObservedObject var store: VaultStore
+    @ObservedObject var settings: AppSettings
     @State private var mode = 0 // 0 edit, 1 preview
     @State private var renameText = ""
     @State private var showRename = false
     @State private var showProperties = true
+    @State private var didApplyDefaults = false
     @State private var autoSaveTask: Task<Void, Never>?
 
     var body: some View {
@@ -45,7 +47,10 @@ struct EditorView: View {
                         Divider()
                     }
                     TextEditor(text: $note.body)
-                        .font(.system(.body, design: .monospaced))
+                        .font(.system(
+                            size: settings.editorFontSize,
+                            design: settings.editorMonospaced ? .monospaced : .default
+                        ))
                         .padding(4)
                         .onChange(of: note.body) { _, _ in markDirty() }
 
@@ -78,8 +83,11 @@ struct EditorView: View {
             } else {
                 ScrollView {
                     Markdown(WikilinkMarkdown.preprocess(note.body))
+                        .markdownTheme(settings.previewTheme.theme)
+                        .markdownTextStyle { FontSize(settings.previewFontSize) }
                         .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: settings.previewLineWidth, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .center)
                         .padding()
                 }
                 .environment(\.openURL, OpenURLAction { url in
@@ -108,6 +116,10 @@ struct EditorView: View {
         }
         .onAppear {
             note.isDirty = false
+            if !didApplyDefaults {
+                showProperties = settings.showProperties
+                didApplyDefaults = true
+            }
         }
         .onChange(of: note.frontmatter) { _, _ in markDirty() }
         .onDisappear {
@@ -129,8 +141,10 @@ struct EditorView: View {
         // only restart the debounce timer.
         if !note.isDirty { note.isDirty = true }
         autoSaveTask?.cancel()
+        guard settings.autoSaveEnabled else { return }
+        let delay = UInt64(settings.autoSaveDelay * 1_000_000_000)
         autoSaveTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            try? await Task.sleep(nanoseconds: delay)
             if !Task.isCancelled && note.isDirty {
                 store.save(note)
             }
@@ -159,6 +173,16 @@ struct EditorView: View {
             store.loadContent(created)
         }
         return .handled
+    }
+}
+
+extension PreviewThemeChoice {
+    var theme: Theme {
+        switch self {
+        case .basic: .basic
+        case .gitHub: .gitHub
+        case .docC: .docC
+        }
     }
 }
 

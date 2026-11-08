@@ -13,7 +13,8 @@ A native macOS app for reading and editing Markdown files in an Obsidian-style v
 - `[[wikilink]]` click-through in Preview (titles, paths, aliases, and `#heading` anchors); missing targets are created in the current note's folder
 - `[[wikilink]]` backlinks shown under the editor
 - `⌘K` command palette for jumping to notes and running commands
-- Auto-save (1.5s debounce) plus manual Save (⌘S)
+- Settings window (`⌘,`) with appearance, sizes, and general preferences
+- Auto-save (configurable debounce, 1.5s by default) plus manual Save (⌘S)
 - Create, delete, rename notes
 - Search notes
 - Live file watching: external changes from Obsidian, iCloud, or another editor refresh the vault and reload the open note (FSEvents, debounced)
@@ -44,6 +45,20 @@ Vault work stays off the main thread so the UI never blocks:
   bodies.
 - Writes we make ourselves are suppressed briefly in the watcher so autosave
   doesn't trigger a rescan loop.
+
+## Settings
+
+Open with `⌘,`, the sidebar `⋯` menu, or the command palette. Preferences are
+stored in `UserDefaults` and apply immediately.
+
+- **General** — vault location (change / reveal / close), auto-save toggle and
+  delay, properties panel default, delete confirmation, default folder for new
+  notes, sidebar folder/tag sections, folder names and compact rows in the note
+  list, and reset-all.
+- **Appearance** — System / Light / Dark, accent color (or follow the system
+  accent), Markdown preview theme (Basic / GitHub / DocC), editor font size and
+  monospaced toggle, preview font size.
+- **Sizes** — sidebar width, note list width, and preview line width.
 
 ## Icon
 

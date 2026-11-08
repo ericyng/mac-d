@@ -3,6 +3,8 @@ import SwiftUI
 struct CommandPaletteView: View {
     @ObservedObject var store: VaultStore
     @Binding var isPresented: Bool
+    @StateObject private var settings = AppSettings.shared
+    @Environment(\.openSettings) private var openSettings
     @State private var query = ""
 
     private var filteredNotes: [Note] {
@@ -12,9 +14,12 @@ struct CommandPaletteView: View {
 
     private var commands: [(String, () -> Void)] {
         [
-            ("New Note", { store.createNote(inFolder: store.selectedFolder ?? "") }),
+            ("New Note", {
+                store.createNote(inFolder: store.selectedFolder ?? settings.newNoteFolder)
+            }),
             ("Open Vault…", { store.openVault() }),
             ("Reload Vault", { store.loadNotes() }),
+            ("Settings…", { openSettings() }),
         ]
     }
 

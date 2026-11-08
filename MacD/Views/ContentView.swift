@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @StateObject private var store = VaultStore.shared
+    @StateObject private var settings = AppSettings.shared
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @State private var showCommandPalette = false
 
@@ -20,14 +21,22 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 NavigationSplitView(columnVisibility: $columnVisibility) {
-                    SidebarView(store: store)
-                        .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 300)
+                    SidebarView(store: store, settings: settings)
+                        .navigationSplitViewColumnWidth(
+                            min: 180,
+                            ideal: settings.sidebarWidth,
+                            max: 340
+                        )
                 } content: {
-                    NoteListView(store: store)
-                        .navigationSplitViewColumnWidth(min: 220, ideal: 280, max: 400)
+                    NoteListView(store: store, settings: settings)
+                        .navigationSplitViewColumnWidth(
+                            min: 220,
+                            ideal: settings.noteListWidth,
+                            max: 440
+                        )
                 } detail: {
                     if let note = store.selectedNote {
-                        EditorView(note: note, store: store)
+                        EditorView(note: note, store: store, settings: settings)
                     } else {
                         VStack {
                             Image(systemName: "doc.text")
@@ -41,6 +50,7 @@ struct ContentView: View {
                 }
             }
         }
+        .tint(settings.tint)
         .overlay(alignment: .topLeading) {
             Button("") { showCommandPalette = true }
                 .keyboardShortcut("k", modifiers: .command)
