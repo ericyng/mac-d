@@ -3,7 +3,7 @@
 Native macOS Markdown editor for Obsidian-style vaults. SwiftUI + MarkdownUI,
 macOS 15+, Swift 6 language mode.
 
-Last updated: 2026-11-07 · HEAD: `4662491` · working tree clean
+Last updated: 2026-11-07
 
 ## Current capabilities
 
@@ -126,6 +126,44 @@ Last updated: 2026-11-07 · HEAD: `4662491` · working tree clean
 8. Settings: per-vault overrides, export/import.
 9. Preview: embeds/attachments, image sizing, callouts.
 10. iCloud status surface (not-downloaded badges, on-demand download).
+
+## Wishlist
+
+Bigger ideas, not scheduled or ordered. Sketches are starting points, not
+designs.
+
+- **Multi-window vaults (one vault per window).** Each `WindowGroup` window owns
+  its own `VaultStore` instance instead of the `shared` singleton: per-window
+  scan tasks, watcher, selection, and security-scoped bookmark. Needs a window
+  value (`WindowGroup(for: URL.self)` or a `VaultSession` model), restoring the
+  right vault per window, and menu commands routed to the focused window.
+- **Glass UI.** Adopt the system glass material for the sidebar, toolbars,
+  palette, and settings panes (`.glassEffect` / `NSGlassEffectView` on macOS 26,
+  `.ultraThinMaterial` fallback on macOS 15). Watch contrast in Light mode and
+  keep the editor surface opaque for readability.
+- **Mac Service / Shortcuts input.** Send text into MacD from anywhere:
+  - `NSServices` entry (Services menu, right-click → Services) that creates a
+    note from the selection or clipboard.
+  - App Intents / Shortcuts actions: "New MacD Note" with title, body, folder,
+    tags, and optional vault.
+  - A `macd://new?title=…&body=…&folder=…` URL scheme alongside the existing
+    `macd-note://` links, so Shortcuts, Automator, and other apps can drive it.
+  - Decide the target vault when several windows/vaults are open (frontmost
+    window, default vault, or prompt).
+- **Live preview while editing.** Render Markdown as you type rather than
+  toggling modes. Options, cheapest first: side-by-side editor + live preview
+  pane (reuses the existing `Markdown` view, debounced on `note.body`); a
+  split-scroll single pane; or true inline rendering with `NSTextView`
+  attributes (largest effort, needs incremental diffing for large notes).
+  Keep the debounce and skip re-rendering while a note is loading.
+- **Hide tags.** A display-only toggle that strips tag chrome without deleting
+  data: hide the sidebar Tags section (already possible), hide inline `#tags`
+  in the preview/editor, and/or a per-note "hide tags" for published-looking
+  views. Distinct from tag *filtering* and from editing tags.
+- **Font picker.** Choose actual typefaces, not just size and monospaced:
+  a family picker for editor and preview (system fonts + installed families),
+  persisted by family name with a fallback when a font is missing, and a
+  "Reset to system" action. Consider separate UI/list font choice later.
 
 ## Build & run
 
