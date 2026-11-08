@@ -1,0 +1,63 @@
+import SwiftUI
+
+struct NoteListView: View {
+    @ObservedObject var store: VaultStore
+    @State private var searchText = ""
+
+    private var filtered: [Note] {
+        let base = store.displayedNotes
+        if searchText.isEmpty { return base }
+        return base.filter { $0.title.localizedCaseInsensitiveContains(searchText) }
+    }
+
+    var body: some View {
+        List(selection: $store.selectedNoteID) {
+            ForEach(filtered) { note in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(note.title)
+                        .font(.headline)
+                        .lineLimit(1)
+                    if !note.folder.isEmpty {
+                        Text(note.folder)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                .tag(note.id)
+                .contextMenu {
+                    Button("Rename…") { /* placeholder */ }
+                    Divider()
+                    Button("Delete", role: .destructive) { store.delete(note) }
+                }
+            }
+        }
+        .searchable(text: $searchText, prompt: "Search notes")
+        .overlay {
+            if store.isLoading {
+                ProgressView()
+            } else if filtered.isEmpty {
+                ContentUnavailableView("No Notes", systemImage: "doc.text", description: Text("Create a note with +"))
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    store.createNote(inFolder: store.selectedFolder ?? "")
+                } label: {
+                    Image(systemName: "plus")
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                if let note = store.selectedNote {
+                    Button(role: .destructive) { store.delete(note) } label: {
+                        Image(systemName: "trash")
+                    }
+                }
+            }
+        }
+        .onChange(of: store.selectedNote) { _, new in
+            if let n = new { store.loadContent(n) }
+        }
+    }
+}

@@ -1,0 +1,164 @@
+import MarkdownUI
+import SwiftUI
+
+struct EditorView: View {
+    @ObservedObject var note: Note
+    @ObservedObject var store: VaultStore
+    @State private var mode = 0 // 0 edit, 1 preview
+    @State private var renameText = ""
+    @State private var showRename = false
+    @State private var showProperties = true
+    @State private var autoSaveTask: Task<Void, Never>?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Picker("", selection: $mode) {
+                    Text("Edit").tag(0)
+                    Text("Preview").tag(1)
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 160)
+                Spacer()
+                if note.isDirty {
+                    Text("Unsaved")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+            }
+            .padding(8)
+
+            Divider()
+
+            if mode == 0 {
+                VStack(spacing: 0) {
+                    if showProperties {
+                        PropertiesEditor(note: note, markDirty: markDirty)
+                        Divider()
+                    }
+                    TextEditor(text: $note.body)
+                        .font(.system(.body, design: .monospaced))
+                        .padding(4)
+                        .onChange(of: note.body) { _, _ in markDirty() }
+
+                    let backs = store.backlinks(to: note)
+                    if !backs.isEmpty {
+                        Divider()
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Backlinks")
+                                .font(.caption.bold())
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 8)
+                            ForEach(backs) { back in
+                                Button(back.title) {
+                                    store.selectedNoteID = back.url
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(.blue)
+                                .padding(.horizontal, 8)
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
+                }
+            } else {
+                ScrollView {
+                    Markdown(note.body)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
+                }
+            }
+        }
+        .navigationTitle(note.title)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button(showProperties ? "Hide Properties" : "Show Properties") {
+                    showProperties.toggle()
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button("Rename") {
+                    renameText = note.title
+                    showRename = true
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button("Save") { store.save(note) }
+                    .keyboardShortcut("s", modifiers: .command)
+                    .disabled(!note.isDirty)
+            }
+        }
+        .onAppear {
+            note.isDirty = false
+        }
+        .onChange(of: note.frontmatter) { _, _ in markDirty() }
+        .onDisappear {
+            autoSaveTask?.cancel()
+            if note.isDirty { store.save(note) }
+        }
+        .alert("Rename note", isPresented: $showRename) {
+            TextField("Title", text: $renameText)
+            Button("Cancel", role: .cancel) { }
+            Button("Rename") {
+                let trimmed = renameText.trimmingCharacters(in: .whitespaces)
+                if !trimmed.isEmpty { store.rename(note, to: trimmed) }
+            }
+        }
+    }
+
+    private func markDirty() {
+        note.isDirty = true
+        autoSaveTask?.cancel()
+        autoSaveTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if !Task.isCancelled && note.isDirty {
+                store.save(note)
+            }
+        }
+    }
+}
+
+struct PropertiesEditor: View {
+    @ObservedObject var note: Note
+    var markDirty: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Properties")
+                    .font(.headline)
+                Spacer()
+                Button {
+                    note.frontmatter.append(FrontmatterEntry(key: "property", value: ""))
+                    markDirty()
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .buttonStyle(.borderless)
+            }
+            .padding(.horizontal, 8)
+            .padding(.top, 6)
+
+            ForEach($note.frontmatter) { $entry in
+                HStack(spacing: 8) {
+                    TextField("key", text: $entry.key)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 140)
+                    TextField("value", text: $entry.value)
+                        .textFieldStyle(.roundedBorder)
+                    Button(role: .destructive) {
+                        note.frontmatter.removeAll { $0.id == entry.id }
+                        markDirty()
+                    } label: {
+                        Image(systemName: "minus.circle")
+                    }
+                    .buttonStyle(.borderless)
+                }
+                .padding(.horizontal, 8)
+            }
+        }
+        .padding(.bottom, 6)
+        .background(.bar)
+    }
+}

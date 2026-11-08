@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.4 -apple-system, "SF Pro Text", sans-serif; color: #1d1d1f; background: #fff; }
+  .panel { padding: 28px 32px; }
+  .light { background: linear-gradient(#ffffff, #f2f2f5); }
+  .dark  { background: linear-gradient(#2b2b30, #141416); color: #e8e8ea; }
+  h2 { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 16px; opacity: .55; }
+  .row { display: flex; align-items: flex-end; gap: 22px; }
+  .cell { text-align: center; color: inherit; }
+  .cell span { display: block; margin-top: 6px; font-size: 10px; opacity: .6; }
+  .hero { display: flex; align-items: center; gap: 34px; }
+  .hero img { width: 220px; height: 220px; }
+  .meta { font-size: 12px; color: #6b6b70; line-height: 1.7; }
+  .meta b { color: #1d1d1f; }
+  .dock { display: flex; gap: 12px; align-items: flex-end; padding: 10px 14px; border-radius: 18px; background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.12); width: max-content; }
+  .dock img { width: 52px; height: 52px; }
+  .dock .fake { width: 44px; height: 44px; margin: 4px; border-radius: 11px; opacity: .5; }
+</style>
+
+<div class="panel light">
+  <div class="hero">
+    <img src="mac-d.svg" alt="mac-d icon">
+    <div class="meta">
+      <b>mac-d</b> — md notes app<br>
+      1024 canvas · 824 squircle · superellipse n=5<br>
+      Assets: <code>mac-d.icns</code>, <code>mac-d.iconset/</code>, PNG 16–1024
+    </div>
+  </div>
+</div>
+
+<div class="panel dark">
+  <h2>Size ramp</h2>
+  <div class="row">
+    <div class="cell"><img src="mac-d-256.png" width="128" height="128"><span>128</span></div>
+    <div class="cell"><img src="mac-d-256.png" width="64" height="64"><span>64</span></div>
+    <div class="cell"><img src="mac-d-256.png" width="32" height="32"><span>32</span></div>
+    <div class="cell"><img src="mac-d-256.png" width="16" height="16"><span>16</span></div>
+  </div>
+</div>
+
+<div class="panel dark" style="padding-top:0">
+  <h2>In a Dock</h2>
+  <div class="dock">
+    <div class="fake" style="background:#5b8def"></div>
+    <div class="fake" style="background:#e05c5c"></div>
+    <img src="mac-d.svg" alt="">
+    <div class="fake" style="background:#59b06a"></div>
+    <div class="fake" style="background:#c08d4e"></div>
+  </div>
+</div>
