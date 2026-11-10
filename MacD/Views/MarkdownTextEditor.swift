@@ -48,7 +48,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
 
         context.coordinator.textView = textView
         context.coordinator.applyAppearance(fontSize: fontSize, monospaced: monospaced)
-        context.coordinator.highlightIfNeeded()
+        context.coordinator.highlightNow()
         return scrollView
     }
 
@@ -62,19 +62,22 @@ struct MarkdownTextEditor: NSViewRepresentable {
             textView.string = text
             textView.selectedRanges = selected
             context.coordinator.isProgrammaticUpdate = false
-            context.coordinator.highlightIfNeeded()
+            context.coordinator.highlightNow()
             scrollView.verticalRulerView?.needsDisplay = true
         }
     }
 
-    final class Coordinator: NSObject, NSTextViewDelegate {
+    @MainActor final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: MarkdownTextEditor
         weak var textView: MarkdownNSTextView?
         var isProgrammaticUpdate = false
+        private var highlightTask: Task<Void, Never>?
 
         init(_ parent: MarkdownTextEditor) {
             self.parent = parent
         }
+
+        deinit { highlightTask?.cancel() }
 
         func applyAppearance(fontSize: CGFloat, monospaced: Bool) {
             guard let textView else { return }
@@ -84,7 +87,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
             if textView.font != font {
                 textView.font = font
                 textView.typingAttributes[.font] = font
-                highlightIfNeeded()
+                highlightNow()
             }
             textView.textColor = .labelColor
             textView.backgroundColor = .textBackgroundColor
@@ -97,7 +100,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
                 parent.text = textView.string
                 parent.onTextChange()
             }
-            highlightIfNeeded()
+            scheduleHighlight()
             textView.enclosingScrollView?.verticalRulerView?.needsDisplay = true
         }
 
@@ -105,9 +108,19 @@ struct MarkdownTextEditor: NSViewRepresentable {
             textView?.enclosingScrollView?.verticalRulerView?.needsDisplay = true
         }
 
-        func highlightIfNeeded() {
+        func highlightNow() {
+            highlightTask?.cancel()
             guard let textView else { return }
             MarkdownSyntaxHighlighter.apply(to: textView)
+        }
+
+        private func scheduleHighlight() {
+            highlightTask?.cancel()
+            highlightTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(180))
+                guard !Task.isCancelled, let self, let textView = self.textView else { return }
+                MarkdownSyntaxHighlighter.apply(to: textView)
+            }
         }
     }
 }
@@ -143,36 +156,11 @@ final class LineNumberRulerView: NSRulerView {
 
         let relativePoint = convert(NSZeroPoint, from: textView)
         let visibleRect = scrollView?.contentView.bounds ?? rect
-        let visibleRange = layoutManager.glyphRange(forBoundingRect: visibleRect, in: textContainer)
+        let visibleGlyphRange = layoutManager.glyphRange(forBoundingRect: visibleRect, in: textContainer)
         let string = textView.string as NSString
+        let totalLength = string.length
 
-        var lineNumber = 1
-        var charIndex = 0
-        while charIndex < string.length {
-            let lineRange = string.lineRange(for: NSRange(location: charIndex, length: 0))
-            let glyphRange = layoutManager.glyphRange(forCharacterRange: lineRange, actualCharacterRange: nil)
-            if NSIntersectionRange(glyphRange, visibleRange).length > 0 || glyphRange.location >= NSMaxRange(visibleRange) {
-                var lineRect = layoutManager.lineFragmentRect(forGlyphAt: glyphRange.location, effectiveRange: nil)
-                lineRect = layoutManager.boundingRect(forGlyphRange: glyphRange, in: textContainer)
-                let y = lineRect.minY + relativePoint.y + textView.textContainerInset.height
-                if y > NSMaxY(visibleRect) { break }
-                if y + lineRect.height >= visibleRect.minY {
-                    let label = "\(lineNumber)" as NSString
-                    let attrs: [NSAttributedString.Key: Any] = [
-                        .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular),
-                        .foregroundColor: NSColor.secondaryLabelColor
-                    ]
-                    let size = label.size(withAttributes: attrs)
-                    let point = NSPoint(x: ruleThickness - size.width - 6, y: y + (lineRect.height - size.height) / 2)
-                    label.draw(at: point, withAttributes: attrs)
-                }
-            }
-            if NSMaxRange(glyphRange) > NSMaxRange(visibleRange) && charIndex > NSMaxRange(visibleRange) { break }
-            charIndex = NSMaxRange(lineRange)
-            lineNumber += 1
-            if charIndex == lineRange.location { break }
-        }
-        if string.length == 0 {
+        if totalLength == 0 {
             let label = "1" as NSString
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular),
@@ -180,44 +168,84 @@ final class LineNumberRulerView: NSRulerView {
             ]
             let size = label.size(withAttributes: attrs)
             label.draw(at: NSPoint(x: ruleThickness - size.width - 6, y: relativePoint.y + textView.textContainerInset.height), withAttributes: attrs)
+            return
+        }
+
+        // Count newlines before visible range to get starting line number (avoids scanning from 0).
+        var startChar = layoutManager.characterIndexForGlyph(at: visibleGlyphRange.location)
+        if startChar > totalLength { startChar = totalLength }
+        var lineNumber = 1
+        if startChar > 0 {
+            string.enumerateSubstrings(in: NSRange(location: 0, length: startChar), options: [.byLines, .substringNotRequired]) { _, _, _, _ in
+                lineNumber += 1
+            }
+            // enumerateSubstrings counts lines; adjust so first visible line has correct number
+            let prefix = string.substring(with: NSRange(location: 0, length: startChar))
+            lineNumber = prefix.reduce(1) { $1 == "\n" ? $0 + 1 : $0 }
+        }
+
+        var charIndex = startChar
+        while charIndex <= totalLength {
+            let lineRange = string.lineRange(for: NSRange(location: min(charIndex, max(totalLength - 1, 0)), length: 0))
+            let glyphRange = layoutManager.glyphRange(forCharacterRange: lineRange, actualCharacterRange: nil)
+            let lineRect = layoutManager.boundingRect(forGlyphRange: glyphRange, in: textContainer)
+            let y = lineRect.minY + relativePoint.y + textView.textContainerInset.height
+            if y > NSMaxY(visibleRect) { break }
+            if y + lineRect.height >= visibleRect.minY {
+                let label = "\(lineNumber)" as NSString
+                let attrs: [NSAttributedString.Key: Any] = [
+                    .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular),
+                    .foregroundColor: NSColor.secondaryLabelColor
+                ]
+                let size = label.size(withAttributes: attrs)
+                let point = NSPoint(x: ruleThickness - size.width - 6, y: y + (lineRect.height - size.height) / 2)
+                label.draw(at: point, withAttributes: attrs)
+            }
+            let next = NSMaxRange(lineRange)
+            if next <= charIndex { break }
+            charIndex = next
+            lineNumber += 1
         }
     }
 }
 
 enum MarkdownSyntaxHighlighter {
+    private static let headingRE = try! NSRegularExpression(pattern: "^(#{1,6})\\s.+$", options: [.anchorsMatchLines])
+    private static let codeRE = try! NSRegularExpression(pattern: "`[^`\\n]+`")
+    private static let wikilinkRE = try! NSRegularExpression(pattern: "\\[\\[[^\\]]+\\]\\]")
+    private static let linkRE = try! NSRegularExpression(pattern: "\\[[^\\]]+\\]\\([^\\)]+\\)")
+    private static let boldRE = try! NSRegularExpression(pattern: "(\\*\\*|__)(?=\\S).+?(?<=\\S)\\1")
+    private static let italicRE = try! NSRegularExpression(pattern: "(?<!\\*)\\*(?!\\*)(?=\\S).+?(?<=\\S)\\*(?!\\*)")
+
+    @MainActor
     static func apply(to textView: NSTextView) {
         guard let textStorage = textView.textStorage else { return }
         let full = NSRange(location: 0, length: textStorage.length)
         let baseFont = textView.font ?? .systemFont(ofSize: NSFont.systemFontSize)
+        let string = textStorage.string
+
         textStorage.beginEditing()
         textStorage.setAttributes([.font: baseFont, .foregroundColor: NSColor.labelColor], range: full)
-        let string = textStorage.string
-        if let heading = try? NSRegularExpression(pattern: "^(#{1,6})\\s.+$", options: [.anchorsMatchLines]) {
-            for m in heading.matches(in: string, range: full) {
-                textStorage.addAttributes([.foregroundColor: NSColor.systemBlue, .font: NSFont.boldSystemFont(ofSize: baseFont.pointSize)], range: m.range)
-            }
+
+        for m in headingRE.matches(in: string, range: full) {
+            textStorage.addAttributes([.foregroundColor: NSColor.systemBlue, .font: NSFont.boldSystemFont(ofSize: baseFont.pointSize)], range: m.range)
         }
-        for (regex, colorKey) in [(try? NSRegularExpression(pattern: "`[^`\\n]+`"), NSColor.systemPurple),
-                                  (try? NSRegularExpression(pattern: "\\[\\[[^\\]]+\\]\\]"), NSColor.systemIndigo),
-                                  (try? NSRegularExpression(pattern: "\\[[^\\]]+\\]\\([^\\)]+\\)"), NSColor.systemTeal)] {
-            guard let regex else { continue }
-            for m in regex.matches(in: string, range: full) {
-                textStorage.addAttribute(.foregroundColor, value: colorKey, range: m.range)
-                if colorKey == NSColor.systemPurple {
-                    textStorage.addAttribute(.font, value: NSFont.monospacedSystemFont(ofSize: baseFont.pointSize, weight: .regular), range: m.range)
-                }
-            }
+        for m in codeRE.matches(in: string, range: full) {
+            textStorage.addAttributes([.foregroundColor: NSColor.systemPurple, .font: NSFont.monospacedSystemFont(ofSize: baseFont.pointSize, weight: .regular)], range: m.range)
         }
-        if let bold = try? NSRegularExpression(pattern: "(\\*\\*|__)(?=\\S).+?(?<=\\S)\\1") {
-            for m in bold.matches(in: string, range: full) {
-                textStorage.addAttribute(.font, value: NSFont.boldSystemFont(ofSize: baseFont.pointSize), range: m.range)
-            }
+        for m in wikilinkRE.matches(in: string, range: full) {
+            textStorage.addAttribute(.foregroundColor, value: NSColor.systemIndigo, range: m.range)
         }
-        if let italic = try? NSRegularExpression(pattern: "(?<!\\*)\\*(?!\\*)(?=\\S).+?(?<=\\S)\\*(?!\\*)") {
-            for m in italic.matches(in: string, range: full) {
-                textStorage.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: m.range)
-            }
+        for m in linkRE.matches(in: string, range: full) {
+            textStorage.addAttribute(.foregroundColor, value: NSColor.systemTeal, range: m.range)
         }
+        for m in boldRE.matches(in: string, range: full) {
+            textStorage.addAttribute(.font, value: NSFont.boldSystemFont(ofSize: baseFont.pointSize), range: m.range)
+        }
+        for m in italicRE.matches(in: string, range: full) {
+            textStorage.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: m.range)
+        }
+
         textStorage.endEditing()
         textView.typingAttributes[.font] = baseFont
         textView.typingAttributes[.foregroundColor] = NSColor.labelColor
