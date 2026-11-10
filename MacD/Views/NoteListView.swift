@@ -58,15 +58,27 @@ struct NoteListView: View {
             } else {
                 List(selection: $store.selectedNoteID) {
                     ForEach(filtered) { note in
-                        VStack(alignment: .leading, spacing: settings.compactRows ? 0 : 2) {
-                            Text(note.title)
-                                .font(settings.compactRows ? .subheadline : .headline)
-                                .lineLimit(1)
-                            if settings.showFolderInList && !note.folder.isEmpty {
-                                Text(note.folder)
-                                    .font(settings.compactRows ? .caption2 : .caption)
-                                    .foregroundStyle(.secondary)
+                        HStack(spacing: 6) {
+                            VStack(alignment: .leading, spacing: settings.compactRows ? 0 : 2) {
+                                Text(note.title)
+                                    .font(settings.compactRows ? .subheadline : .headline)
                                     .lineLimit(1)
+                                if settings.showFolderInList && !note.folder.isEmpty {
+                                    Text(note.folder)
+                                        .font(settings.compactRows ? .caption2 : .caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                            if note.iCloudState == .notDownloaded {
+                                Image(systemName: "icloud.and.arrow.down")
+                                    .foregroundStyle(.secondary)
+                                    .help("Not downloaded from iCloud")
+                            } else if note.iCloudState == .downloading {
+                                Image(systemName: "icloud.and.arrow.down")
+                                    .foregroundStyle(.blue)
+                                    .help("Downloading from iCloud")
                             }
                         }
                         .tag(note.id)
@@ -74,6 +86,11 @@ struct NoteListView: View {
                             Button("Rename…") {
                                 renameText = note.title
                                 pendingRename = note
+                            }
+                            if note.iCloudState == .notDownloaded || note.iCloudState == .downloading {
+                                Button("Download from iCloud") {
+                                    store.downloadFromICloud(note)
+                                }
                             }
                             Divider()
                             Button("Move to Trash", role: .destructive) { requestDelete(note) }

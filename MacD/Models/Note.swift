@@ -14,6 +14,13 @@ struct FrontmatterEntry: Identifiable, Equatable {
 }
 
 final class Note: ObservableObject, Identifiable, Hashable {
+    enum ICloudState: Equatable {
+        case local
+        case downloaded
+        case notDownloaded
+        case downloading
+    }
+
     let id: URL
     let url: URL
     @Published var title: String
@@ -37,6 +44,21 @@ final class Note: ObservableObject, Identifiable, Hashable {
     /// Modification date the indexed tags were read at, so rescans can skip
     /// files that haven't changed.
     var indexedModifiedAt: Date?
+
+    var iCloudState: ICloudState {
+        let values = try? url.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey])
+        guard values?.isUbiquitousItem == true else { return .local }
+        switch values?.ubiquitousItemDownloadingStatus {
+        case .current, .downloaded:
+            return .downloaded
+        case .notDownloaded:
+            return .notDownloaded
+        default:
+            // .downloading or unknown while ubiquitous
+            if values?.ubiquitousItemDownloadingStatus != nil { return .downloading }
+            return .downloaded
+        }
+    }
 
     private var cachedTags: [String]?
     private var cachedWikilinkTargets: Set<String>?

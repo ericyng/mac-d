@@ -569,6 +569,14 @@ final class VaultStore: ObservableObject {
         refreshDerived()
     }
 
+    func downloadFromICloud(_ note: Note) {
+        do {
+            try FileManager.default.startDownloadingUbiquitousItem(at: note.url)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     func rename(_ note: Note, to newTitle: String) {
         let trimmed = newTitle.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
