@@ -30,3 +30,19 @@ targets:
       CURRENT_PROJECT_VERSION: "2"
       SWIFT_VERSION: "6.0"
       ENABLE_HARDENED_RUNTIME: YES
+    scheme:
+      testTargets:
+        - MacDTests
+  MacDTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: MacDTests
+    dependencies:
+      - target: MacD
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.ericng.macd.tests
+      GENERATE_INFOPLIST_FILE: YES
+      SWIFT_VERSION: "6.0"
+      BUNDLE_LOADER: "$(TEST_HOST)"
+      TEST_HOST: "$(BUILT_PRODUCTS_DIR)/MacD.app/Contents/MacOS/MacD"
