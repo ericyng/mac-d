@@ -5,6 +5,8 @@ struct NoteListView: View {
     @ObservedObject var settings: AppSettings
     @State private var searchText = ""
     @State private var pendingDelete: Note?
+    @State private var pendingRename: Note?
+    @State private var renameText = ""
 
     private var filtered: [Note] {
         let base = store.displayedNotes
@@ -39,7 +41,10 @@ struct NoteListView: View {
                         }
                         .tag(note.id)
                         .contextMenu {
-                            Button("Rename…") { /* placeholder */ }
+                            Button("Rename…") {
+                                renameText = note.title
+                                pendingRename = note
+                            }
                             Divider()
                             Button("Delete", role: .destructive) { requestDelete(note) }
                         }
@@ -88,6 +93,22 @@ struct NoteListView: View {
             }
         } message: { _ in
             Text("This removes the file from your vault and cannot be undone.")
+        }
+        .alert(
+            "Rename note",
+            isPresented: Binding(
+                get: { pendingRename != nil },
+                set: { if !$0 { pendingRename = nil } }
+            ),
+            presenting: pendingRename
+        ) { note in
+            TextField("Title", text: $renameText)
+            Button("Cancel", role: .cancel) { pendingRename = nil }
+            Button("Rename") {
+                let trimmed = renameText.trimmingCharacters(in: .whitespaces)
+                if !trimmed.isEmpty { store.rename(note, to: trimmed) }
+                pendingRename = nil
+            }
         }
     }
 
