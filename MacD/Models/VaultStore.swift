@@ -362,32 +362,65 @@ final class VaultStore: ObservableObject {
         guard !note.isLoaded, !note.isLoading else { return }
         note.isLoading = true
         let url = note.url
-        let started = Date()
+        let t0 = CFAbsoluteTimeGetCurrent()
         Task { [weak self] in
-            let result = await Task.detached(priority: .userInitiated) { () -> (text: String?, modified: Date?) in
+            let result = await Task.detached(priority: .userInitiated) { () -> (text: String?, modified: Date?, readMs: Int) in
+                let r0 = CFAbsoluteTimeGetCurrent()
                 let text = try? String(contentsOf: url, encoding: .utf8)
                 let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-                return (text, modified)
+                let readMs = Int((CFAbsoluteTimeGetCurrent() - r0) * 1000)
+                return (text, modified, readMs)
             }.value
 
             guard let self else { return }
+            let t1 = CFAbsoluteTimeGetCurrent()
             note.isLoading = false
             if let text = result.text {
+                let p0 = CFAbsoluteTimeGetCurrent()
                 let parsed = Note.parse(text)
+                let parseMs = Int((CFAbsoluteTimeGetCurrent() - p0) * 1000)
+
+                let oldTags = Set(note.tags) // effective tags before full load (indexed or empty)
+
+                let a0 = CFAbsoluteTimeGetCurrent()
                 note.frontmatter = parsed.frontmatter
                 note.body = parsed.body
                 note.isLoaded = true
                 note.isDirty = false
                 note.modifiedAt = result.modified
+                let setMs = Int((CFAbsoluteTimeGetCurrent() - a0) * 1000)
+
+                let b0 = CFAbsoluteTimeGetCurrent()
                 self.indexBacklinks(for: note)
-                self.refreshTags()
-                self.log.debug("loaded \(url.lastPathComponent, privacy: .public) in \(Int(Date().timeIntervalSince(started) * 1000)) ms")
+                let backlinksMs = Int((CFAbsoluteTimeGetCurrent() - b0) * 1000)
+
+                let tTags0 = CFAbsoluteTimeGetCurrent()
+                let newTags = Set(note.tags)
+                if oldTags != newTags {
+                    var merged = Set(self.allTags)
+                    merged.subtract(oldTags)
+                    merged.formUnion(newTags)
+                    let sorted = merged.sorted()
+                    if self.allTags != sorted { self.allTags = sorted }
+                    if let tag = self.selectedTag, !tag.isEmpty {
+                        self.refreshDerived()
+                    }
+                } else if let tag = self.selectedTag, !tag.isEmpty, note.tags.contains(tag) {
+                    // no tag-set change; tag filter unaffected
+                }
+                let tagsMs = Int((CFAbsoluteTimeGetCurrent() - tTags0) * 1000)
+
+                let totalMs = Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)
+                let bytes = text.utf8.count
+                self.log.info("[perf][load] \(url.lastPathComponent, privacy: .public) bytes=\(bytes) read=\(result.readMs)ms parse=\(parseMs)ms set=\(setMs)ms backlinks=\(backlinksMs)ms tags=\(tagsMs)ms total=\(totalMs)ms")
             } else {
                 note.frontmatter = []
                 note.body = ""
                 note.isLoaded = true
                 note.isDirty = false
                 note.modifiedAt = result.modified
+                let totalMs = Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)
+                self.log.error("[perf][load] \(url.lastPathComponent, privacy: .public) FAILED read=\(result.readMs)ms total=\(totalMs)ms")
                 self.errorMessage = "Could not read \(url.lastPathComponent)"
             }
         }

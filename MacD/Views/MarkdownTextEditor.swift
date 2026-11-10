@@ -1,5 +1,8 @@
 import AppKit
 import SwiftUI
+import os
+
+private let editorPerfLog = Logger(subsystem: "com.ericng.macd", category: "perf")
 
 struct MarkdownTextEditor: NSViewRepresentable {
     @Binding var text: String
@@ -12,6 +15,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> NSScrollView {
+        let t0 = CFAbsoluteTimeGetCurrent()
         let scrollView = NSScrollView()
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = false
@@ -34,7 +38,11 @@ struct MarkdownTextEditor: NSViewRepresentable {
         textView.textContainer?.widthTracksTextView = true
         textView.textContainer?.containerSize = NSSize(width: scrollView.contentSize.width, height: .greatestFiniteMagnitude)
         textView.autoresizingMask = [.width]
+
+        let s0 = CFAbsoluteTimeGetCurrent()
         textView.string = text
+        let setMs = Int((CFAbsoluteTimeGetCurrent() - s0) * 1000)
+
         textView.onTextDidChange = { [weak coordinator = context.coordinator] in
             coordinator?.textDidChangeProgrammatic()
         }
@@ -48,7 +56,11 @@ struct MarkdownTextEditor: NSViewRepresentable {
 
         context.coordinator.textView = textView
         context.coordinator.applyAppearance(fontSize: fontSize, monospaced: monospaced)
+        let h0 = CFAbsoluteTimeGetCurrent()
         context.coordinator.highlightNow()
+        let highlightMs = Int((CFAbsoluteTimeGetCurrent() - h0) * 1000)
+        let totalMs = Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)
+        editorPerfLog.info("[perf][editor.make] chars=\(text.count) setString=\(setMs)ms highlight=\(highlightMs)ms total=\(totalMs)ms")
         return scrollView
     }
 
@@ -57,6 +69,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
         context.coordinator.parent = self
         context.coordinator.applyAppearance(fontSize: fontSize, monospaced: monospaced)
         if textView.string != text {
+            let t0 = CFAbsoluteTimeGetCurrent()
             let selected = textView.selectedRanges
             context.coordinator.isProgrammaticUpdate = true
             textView.string = text
@@ -64,6 +77,8 @@ struct MarkdownTextEditor: NSViewRepresentable {
             context.coordinator.isProgrammaticUpdate = false
             context.coordinator.highlightNow()
             scrollView.verticalRulerView?.needsDisplay = true
+            let ms = Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)
+            editorPerfLog.info("[perf][editor.update.replace] chars=\(text.count) total=\(ms)ms")
         }
     }
 
@@ -111,7 +126,10 @@ struct MarkdownTextEditor: NSViewRepresentable {
         func highlightNow() {
             highlightTask?.cancel()
             guard let textView else { return }
+            let t0 = CFAbsoluteTimeGetCurrent()
             MarkdownSyntaxHighlighter.apply(to: textView)
+            let ms = Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)
+            editorPerfLog.debug("[perf][highlight.now] chars=\(textView.string.count) \(ms)ms")
         }
 
         private func scheduleHighlight() {
@@ -119,7 +137,10 @@ struct MarkdownTextEditor: NSViewRepresentable {
             highlightTask = Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .milliseconds(180))
                 guard !Task.isCancelled, let self, let textView = self.textView else { return }
+                let t0 = CFAbsoluteTimeGetCurrent()
                 MarkdownSyntaxHighlighter.apply(to: textView)
+                let ms = Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)
+                editorPerfLog.debug("[perf][highlight.debounced] chars=\(textView.string.count) \(ms)ms")
             }
         }
     }

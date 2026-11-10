@@ -1,7 +1,23 @@
+import AppKit
 import XCTest
 @testable import MacD
 
 final class MacDTests: XCTestCase {
+
+    private func syntheticMarkdown(lines: Int) -> String {
+        var s = "---\ntitle: Perf Test\ntags: [a, b, c]\n---\n\n"
+        for i in 0..<lines {
+            switch i % 6 {
+            case 0: s += "# Heading \(i) with **bold** and *italic*\n\n"
+            case 1: s += "Paragraph \(i) with [[Wikilink \(i)]] and [link](https://example.com/\(i)) and `inline code`.\n\n"
+            case 2: s += "- list item \(i) #tag\(i % 20)\n- another item with **strong** text\n\n"
+            case 3: s += "```swift\nlet x = \(i)\nprint(x)\n```\n\n"
+            case 4: s += "> [!note] Callout \(i)\n> body text line\n\n"
+            default: s += "Plain text line \(i) lorem ipsum dolor sit amet consectetur adipiscing elit.\n\n"
+            }
+        }
+        return s
+    }
     func testFrontmatterParsing() {
         let text = """
         ---
@@ -59,5 +75,57 @@ final class MacDTests: XCTestCase {
         let output = WikilinkMarkdown.preprocess(input)
         XCTAssertTrue(output.contains("[[InsideFence]]"))
         XCTAssertTrue(output.contains("[Outside](macd-note://note?target=Outside)"))
+    }
+
+    // MARK: - Instrumented performance measurements
+
+    func testInstrumentParsePerformance() throws {
+        let text = syntheticMarkdown(lines: 4000)
+        let bytes = text.utf8.count
+        let t0 = CFAbsoluteTimeGetCurrent()
+        let parsed = Note.parse(text)
+        let ms = Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)
+        print("[perf-test][parse] lines~4000 bytes=\(bytes) bodyChars=\(parsed.body.count) frontmatter=\(parsed.frontmatter.count) time=\(ms)ms")
+        XCTAssertFalse(parsed.body.isEmpty)
+    }
+
+    func testInstrumentPreprocessPerformance() throws {
+        let text = syntheticMarkdown(lines: 4000)
+        let bytes = text.utf8.count
+        let t0 = CFAbsoluteTimeGetCurrent()
+        let out = WikilinkMarkdown.preprocess(text)
+        let ms = Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)
+        print("[perf-test][preprocess] lines~4000 bytes=\(bytes) outChars=\(out.count) time=\(ms)ms")
+        XCTAssertFalse(out.isEmpty)
+    }
+
+    @MainActor
+    func testInstrumentHighlightPerformance() throws {
+        let text = syntheticMarkdown(lines: 4000)
+        let bytes = text.utf8.count
+        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
+        textView.isRichText = false
+        textView.string = text
+        textView.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+        let t0 = CFAbsoluteTimeGetCurrent()
+        MarkdownSyntaxHighlighter.apply(to: textView)
+        let ms = Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)
+        print("[perf-test][highlight] lines~4000 bytes=\(bytes) chars=\(text.count) time=\(ms)ms")
+        XCTAssertEqual(textView.string.count, text.count)
+    }
+
+    func testInstrumentFileReadParsePerformance() throws {
+        let text = syntheticMarkdown(lines: 4000)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("macd-perf-\(UUID().uuidString).md")
+        try text.write(to: url, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let t0 = CFAbsoluteTimeGetCurrent()
+        let read = try String(contentsOf: url, encoding: .utf8)
+        let readMs = Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)
+        let p0 = CFAbsoluteTimeGetCurrent()
+        let parsed = Note.parse(read)
+        let parseMs = Int((CFAbsoluteTimeGetCurrent() - p0) * 1000)
+        print("[perf-test][read+parse] lines~4000 bytes=\(read.utf8.count) read=\(readMs)ms parse=\(parseMs)ms bodyChars=\(parsed.body.count)")
+        XCTAssertFalse(parsed.body.isEmpty)
     }
 }
