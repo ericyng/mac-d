@@ -1,17 +1,47 @@
 import SwiftUI
 
 struct NoteListView: View {
+    private enum SortMode: String, CaseIterable, Identifiable {
+        case name = "Name"
+        case modified = "Modified"
+        case recent = "Recent"
+        var id: String { rawValue }
+    }
+
     @ObservedObject var store: VaultStore
     @ObservedObject var settings: AppSettings
     @State private var searchText = ""
     @State private var pendingDelete: Note?
     @State private var pendingRename: Note?
     @State private var renameText = ""
+    @State private var sortMode: SortMode = .name
+    @State private var recentIDs: [URL] = []
 
     private var filtered: [Note] {
-        let base = store.displayedNotes
-        if searchText.isEmpty { return base }
-        return base.filter { $0.title.localizedCaseInsensitiveContains(searchText) }
+        let base = sorted(store.displayedNotes)
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return base }
+        return base.filter { note in
+            note.title.localizedCaseInsensitiveContains(query)
+                || (note.isLoaded && note.body.localizedCaseInsensitiveContains(query))
+        }
+    }
+
+    private func sorted(_ notes: [Note]) -> [Note] {
+        switch sortMode {
+        case .name:
+            return notes.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        case .modified:
+            return notes.sorted { ($0.modifiedAt ?? .distantPast) > ($1.modifiedAt ?? .distantPast) }
+        case .recent:
+            let rank = Dictionary(uniqueKeysWithValues: recentIDs.enumerated().map { ($1, $0) })
+            return notes.sorted { a, b in
+                let ra = rank[a.url] ?? Int.max
+                let rb = rank[b.url] ?? Int.max
+                if ra != rb { return ra < rb }
+                return (a.modifiedAt ?? .distantPast) > (b.modifiedAt ?? .distantPast)
+            }
+        }
     }
 
     private var newNoteFolder: String {
@@ -57,8 +87,19 @@ struct NoteListView: View {
                 }
             }
         }
-        .searchable(text: $searchText, prompt: "Search notes")
+        .searchable(text: $searchText, prompt: "Search title or content")
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Picker("Sort By", selection: $sortMode) {
+                        ForEach(SortMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+                } label: {
+                    Label("Sort", systemImage: "arrow.up.arrow.down")
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     store.createNote(inFolder: newNoteFolder)
@@ -76,6 +117,9 @@ struct NoteListView: View {
         }
         .onChange(of: store.selectedNoteID) { _, id in
             guard let id, let note = store.note(with: id) else { return }
+            recentIDs.removeAll { $0 == id }
+            recentIDs.insert(id, at: 0)
+            if recentIDs.count > 50 { recentIDs.removeLast(recentIDs.count - 50) }
             store.loadContent(note)
         }
         .alert(
