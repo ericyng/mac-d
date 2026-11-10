@@ -25,6 +25,7 @@ final class VaultStore: ObservableObject {
     @Published var showCommandPalette: Bool = false
     @Published private(set) var isLoading = false
     @Published var errorMessage: String?
+    @Published var recentlyDeleted: (note: Note, originalURL: URL, trashURL: URL)?
 
     private var noteIndex: [URL: Note] = [:]
     private var backlinkIndex: [String: Set<URL>] = [:]
@@ -522,17 +523,47 @@ final class VaultStore: ObservableObject {
 
     func delete(_ note: Note) {
         suppressWatcherBriefly()
+        var resultingURL: NSURL?
         do {
-            try FileManager.default.removeItem(at: note.url)
+            try FileManager.default.trashItem(at: note.url, resultingItemURL: &resultingURL)
         } catch {
             errorMessage = error.localizedDescription
             return
         }
+        guard let trashURL = resultingURL as URL? else { return }
         notes.removeAll { $0.url == note.url }
         noteIndex.removeValue(forKey: note.url)
         noteBacklinkTargets.removeValue(forKey: note.url)
         if selectedNoteID == note.url { selectedNoteID = nil }
         folders = Array(Set(notes.map(\.folder).filter { !$0.isEmpty })).sorted()
+        rebuildTitleIndex()
+        rebuildBacklinks()
+        refreshDerived()
+        recentlyDeleted = (note: note, originalURL: note.url, trashURL: trashURL)
+    }
+
+    func undoDelete() {
+        guard let info = recentlyDeleted else { return }
+        suppressWatcherBriefly()
+        do {
+            try FileManager.default.moveItem(at: info.trashURL, to: info.originalURL)
+        } catch {
+            errorMessage = error.localizedDescription
+            return
+        }
+        recentlyDeleted = nil
+        let note = info.note
+        // Re-register the restored note at its original URL/indexes.
+        if noteIndex[note.url] == nil {
+            noteIndex[note.url] = note
+            notes.append(note)
+            sortNotes()
+        }
+        if !note.folder.isEmpty, !folders.contains(note.folder) {
+            folders.append(note.folder)
+            folders.sort()
+        }
+        selectedNoteID = note.url
         rebuildTitleIndex()
         rebuildBacklinks()
         refreshDerived()

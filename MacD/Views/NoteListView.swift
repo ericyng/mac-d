@@ -76,13 +76,35 @@ struct NoteListView: View {
                                 pendingRename = note
                             }
                             Divider()
-                            Button("Delete", role: .destructive) { requestDelete(note) }
+                            Button("Move to Trash", role: .destructive) { requestDelete(note) }
                         }
                     }
                 }
                 .overlay {
                     if filtered.isEmpty {
                         ContentUnavailableView("No Notes", systemImage: "doc.text", description: Text("Create a note with +"))
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    if let deleted = store.recentlyDeleted {
+                        HStack {
+                            Text("Moved “\(deleted.note.title)” to Trash")
+                                .lineLimit(1)
+                            Spacer()
+                            Button("Undo") { store.undoDelete() }
+                            Button("Dismiss") { store.recentlyDeleted = nil }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(10)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                        .padding(8)
+                        .task(id: deleted.originalURL) {
+                            try? await Task.sleep(for: .seconds(8))
+                            if store.recentlyDeleted?.originalURL == deleted.originalURL {
+                                store.recentlyDeleted = nil
+                            }
+                        }
                     }
                 }
             }
@@ -112,6 +134,7 @@ struct NoteListView: View {
                     Button(role: .destructive) { requestDelete(note) } label: {
                         Image(systemName: "trash")
                     }
+                    .help("Move to Trash")
                 }
             }
         }
@@ -123,7 +146,7 @@ struct NoteListView: View {
             store.loadContent(note)
         }
         .alert(
-            "Delete “\(pendingDelete?.title ?? "")”?",
+            "Move “\(pendingDelete?.title ?? "")” to Trash?",
             isPresented: Binding(
                 get: { pendingDelete != nil },
                 set: { if !$0 { pendingDelete = nil } }
@@ -131,12 +154,12 @@ struct NoteListView: View {
             presenting: pendingDelete
         ) { note in
             Button("Cancel", role: .cancel) { pendingDelete = nil }
-            Button("Delete", role: .destructive) {
+            Button("Move to Trash", role: .destructive) {
                 store.delete(note)
                 pendingDelete = nil
             }
         } message: { _ in
-            Text("This removes the file from your vault and cannot be undone.")
+            Text("You can undo this for a short time after deleting.")
         }
         .alert(
             "Rename note",
