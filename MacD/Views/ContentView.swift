@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @State private var showCommandPalette = false
     @State private var focusMode = false
+    @State private var openTabs: [URL] = []
 
     var body: some View {
         Group {
@@ -36,17 +37,23 @@ struct ContentView: View {
                             max: 440
                         )
                 } detail: {
-                    if let note = store.selectedNote {
-                        EditorView(note: note, store: store, settings: settings, focusMode: $focusMode)
-                    } else {
-                        VStack {
-                            Image(systemName: "doc.text")
-                                .font(.system(size: 48))
-                                .foregroundStyle(.tertiary)
-                            Text("Select a note")
-                                .foregroundStyle(.secondary)
+                    VStack(spacing: 0) {
+                        if !focusMode && !openTabs.isEmpty {
+                            tabBar
+                            Divider()
                         }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        if let note = activeNote {
+                            EditorView(note: note, store: store, settings: settings, focusMode: $focusMode)
+                        } else {
+                            VStack {
+                                Image(systemName: "doc.text")
+                                    .font(.system(size: 48))
+                                    .foregroundStyle(.tertiary)
+                                Text(openTabs.isEmpty ? "Select a note" : "No open note")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
                     }
                 }
             }
@@ -67,6 +74,17 @@ struct ContentView: View {
         .onChange(of: focusMode) { _, enabled in
             columnVisibility = enabled ? .detailOnly : .all
         }
+        .onChange(of: store.selectedNoteID) { _, id in
+            guard let id else { return }
+            if !openTabs.contains(id) { openTabs.append(id) }
+        }
+        .onChange(of: store.notes) { _, notes in
+            let valid = Set(notes.map(\.url))
+            openTabs.removeAll { !valid.contains($0) }
+            if let selected = store.selectedNoteID, !valid.contains(selected) {
+                store.selectedNoteID = openTabs.last
+            }
+        }
         .alert("Error", isPresented: Binding(
             get: { store.errorMessage != nil },
             set: { if !$0 { store.errorMessage = nil } }
@@ -74,6 +92,58 @@ struct ContentView: View {
             Button("OK") { store.errorMessage = nil }
         } message: {
             Text(store.errorMessage ?? "")
+        }
+    }
+
+    private var activeNote: Note? {
+        guard let id = store.selectedNoteID, openTabs.contains(id) else { return nil }
+        return store.note(with: id)
+    }
+
+    private var tabBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 2) {
+                ForEach(openTabs, id: \.self) { id in
+                    let isActive = store.selectedNoteID == id
+                    HStack(spacing: 6) {
+                        Button {
+                            store.selectedNoteID = id
+                        } label: {
+                            Text(store.note(with: id)?.title ?? id.deletingPathExtension().lastPathComponent)
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(.plain)
+                        Button {
+                            closeTab(id)
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.caption2)
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(isActive ? Color.accentColor.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.bar)
+    }
+
+    private func closeTab(_ id: URL) {
+        guard let idx = openTabs.firstIndex(of: id) else { return }
+        openTabs.remove(at: idx)
+        if store.selectedNoteID == id {
+            if openTabs.isEmpty {
+                store.selectedNoteID = nil
+            } else {
+                let next = idx < openTabs.count ? openTabs[idx] : openTabs[openTabs.count - 1]
+                store.selectedNoteID = next
+            }
         }
     }
 }
