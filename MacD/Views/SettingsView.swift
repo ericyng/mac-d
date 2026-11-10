@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @StateObject private var settings = AppSettings.shared
@@ -96,8 +97,44 @@ private struct GeneralSettingsView: View {
                 Toggle("Compact rows", isOn: $settings.compactRows)
             }
 
-            Section {
+            Section("Per-vault overrides") {
+                if let vaultURL = store.vaultURL {
+                    Text(vaultURL.lastPathComponent)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Toggle("Override 'Show properties by default' for this vault", isOn: Binding(
+                        get: { settings.vaultOverride(for: vaultURL, key: "settings.showProperties") as? Bool ?? settings.showProperties },
+                        set: { settings.setVaultOverride(for: vaultURL, key: "settings.showProperties", value: $0) }
+                    ))
+                    Toggle("Override 'Confirm before deleting' for this vault", isOn: Binding(
+                        get: { settings.vaultOverride(for: vaultURL, key: "settings.confirmBeforeDelete") as? Bool ?? settings.confirmBeforeDelete },
+                        set: { settings.setVaultOverride(for: vaultURL, key: "settings.confirmBeforeDelete", value: $0) }
+                    ))
+                    LabeledContent("Override default folder") {
+                        TextField("Vault root", text: Binding(
+                            get: { settings.vaultOverride(for: vaultURL, key: "settings.newNoteFolder") as? String ?? settings.newNoteFolder },
+                            set: { settings.setVaultOverride(for: vaultURL, key: "settings.newNoteFolder", value: $0) }
+                        ))
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 220)
+                    }
+                    HStack {
+                        Spacer()
+                        Button("Clear Overrides for This Vault") {
+                            settings.clearVaultOverrides(for: vaultURL)
+                        }
+                        .disabled(!settings.hasVaultOverrides(for: vaultURL))
+                    }
+                } else {
+                    Text("Open a vault to configure per-vault overrides.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Section("Settings data") {
                 HStack {
+                    Button("Export Settings…") { exportSettings() }
+                    Button("Import Settings…") { importSettings() }
                     Spacer()
                     Button("Reset All Settings…", role: .destructive) {
                         showResetConfirmation = true
@@ -117,6 +154,36 @@ private struct GeneralSettingsView: View {
     private func revealVault() {
         guard let url = store.vaultURL else { return }
         NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: url.path)
+    }
+
+    private func exportSettings() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "MacD-settings.json"
+        panel.canCreateDirectories = true
+        if panel.runModal() == .OK, let url = panel.url {
+            do {
+                let data = try settings.exportJSON()
+                try data.write(to: url)
+            } catch {
+                store.errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func importSettings() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        if panel.runModal() == .OK, let url = panel.url {
+            do {
+                let data = try Data(contentsOf: url)
+                try settings.importJSON(data)
+            } catch {
+                store.errorMessage = error.localizedDescription
+            }
+        }
     }
 }
 

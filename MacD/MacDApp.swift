@@ -81,7 +81,7 @@ private func quickAddNote() {
     if store.vaultURL == nil {
         store.openVault()
     }
-    let folder = store.selectedFolder ?? AppSettings.shared.newNoteFolder
+    let folder = store.selectedFolder ?? AppSettings.shared.effectiveNewNoteFolder(for: store.vaultURL)
     store.createNote(inFolder: folder)
     NSApplication.shared.activate(ignoringOtherApps: true)
 }

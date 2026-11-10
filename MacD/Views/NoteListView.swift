@@ -45,7 +45,7 @@ struct NoteListView: View {
     }
 
     private var newNoteFolder: String {
-        store.selectedFolder ?? settings.newNoteFolder
+        store.selectedFolder ?? settings.effectiveNewNoteFolder(for: store.vaultURL)
     }
 
     var body: some View {
@@ -180,7 +180,7 @@ struct NoteListView: View {
     }
 
     private func requestDelete(_ note: Note) {
-        if settings.confirmBeforeDelete {
+        if settings.effectiveConfirmBeforeDelete(for: store.vaultURL) {
             pendingDelete = note
         } else {
             store.delete(note)

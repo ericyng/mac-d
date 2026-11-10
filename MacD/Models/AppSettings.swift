@@ -121,9 +121,11 @@ final class AppSettings: ObservableObject {
         static let showTagsSection = "settings.showTagsSection"
         static let showFolderInList = "settings.showFolderInList"
         static let compactRows = "settings.compactRows"
+        static let vaultOverrides = "settings.vaultOverrides"
     }
 
     private let defaults: UserDefaults
+    @Published private(set) var vaultOverridesVersion = 0
 
     // MARK: Appearance
 
@@ -281,5 +283,112 @@ final class AppSettings: ObservableObject {
         showTagsSection = true
         showFolderInList = true
         compactRows = false
+    }
+
+    // MARK: - Export / Import
+
+    func exportDictionary() -> [String: Any] {
+        [
+            Keys.appearance: appearance.rawValue,
+            Keys.accent: accent.rawValue,
+            Keys.previewTheme: previewTheme.rawValue,
+            Keys.editorFontSize: editorFontSize,
+            Keys.editorMonospaced: editorMonospaced,
+            Keys.previewFontSize: previewFontSize,
+            Keys.sidebarWidth: sidebarWidth,
+            Keys.noteListWidth: noteListWidth,
+            Keys.previewLineWidth: previewLineWidth,
+            Keys.autoSaveEnabled: autoSaveEnabled,
+            Keys.autoSaveDelay: autoSaveDelay,
+            Keys.showProperties: showProperties,
+            Keys.confirmBeforeDelete: confirmBeforeDelete,
+            Keys.newNoteFolder: newNoteFolder,
+            Keys.showFoldersSection: showFoldersSection,
+            Keys.showTagsSection: showTagsSection,
+            Keys.showFolderInList: showFolderInList,
+            Keys.compactRows: compactRows,
+            Keys.vaultOverrides: defaults.dictionary(forKey: Keys.vaultOverrides) ?? [:],
+        ]
+    }
+
+    func exportJSON() throws -> Data {
+        try JSONSerialization.data(withJSONObject: exportDictionary(), options: [.prettyPrinted, .sortedKeys])
+    }
+
+    func importJSON(_ data: Data) throws {
+        guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        if let v = obj[Keys.appearance] as? String, let x = AppearanceMode(rawValue: v) { appearance = x }
+        if let v = obj[Keys.accent] as? String, let x = AccentChoice(rawValue: v) { accent = x }
+        if let v = obj[Keys.previewTheme] as? String, let x = PreviewThemeChoice(rawValue: v) { previewTheme = x }
+        if let v = obj[Keys.editorFontSize] as? Double { editorFontSize = v }
+        if let v = obj[Keys.editorMonospaced] as? Bool { editorMonospaced = v }
+        if let v = obj[Keys.previewFontSize] as? Double { previewFontSize = v }
+        if let v = obj[Keys.sidebarWidth] as? Double { sidebarWidth = v }
+        if let v = obj[Keys.noteListWidth] as? Double { noteListWidth = v }
+        if let v = obj[Keys.previewLineWidth] as? Double { previewLineWidth = v }
+        if let v = obj[Keys.autoSaveEnabled] as? Bool { autoSaveEnabled = v }
+        if let v = obj[Keys.autoSaveDelay] as? Double { autoSaveDelay = v }
+        if let v = obj[Keys.showProperties] as? Bool { showProperties = v }
+        if let v = obj[Keys.confirmBeforeDelete] as? Bool { confirmBeforeDelete = v }
+        if let v = obj[Keys.newNoteFolder] as? String { newNoteFolder = v }
+        if let v = obj[Keys.showFoldersSection] as? Bool { showFoldersSection = v }
+        if let v = obj[Keys.showTagsSection] as? Bool { showTagsSection = v }
+        if let v = obj[Keys.showFolderInList] as? Bool { showFolderInList = v }
+        if let v = obj[Keys.compactRows] as? Bool { compactRows = v }
+        if let v = obj[Keys.vaultOverrides] as? [String: Any] {
+            defaults.set(v, forKey: Keys.vaultOverrides)
+            vaultOverridesVersion += 1
+        }
+    }
+
+    // MARK: - Per-vault overrides
+
+    private func vaultKey(for vault: URL?) -> String? { vault?.path }
+
+    private func overridesDict() -> [String: [String: Any]] {
+        defaults.dictionary(forKey: Keys.vaultOverrides) as? [String: [String: Any]] ?? [:]
+    }
+
+    private func setOverridesDict(_ dict: [String: [String: Any]]) {
+        defaults.set(dict, forKey: Keys.vaultOverrides)
+        vaultOverridesVersion += 1
+    }
+
+    func vaultOverride(for vault: URL?, key: String) -> Any? {
+        guard let k = vaultKey(for: vault) else { return nil }
+        return overridesDict()[k]?[key]
+    }
+
+    func setVaultOverride(for vault: URL?, key: String, value: Any?) {
+        guard let k = vaultKey(for: vault) else { return }
+        var all = overridesDict()
+        var v = all[k] ?? [:]
+        if let value { v[key] = value } else { v.removeValue(forKey: key) }
+        if v.isEmpty { all.removeValue(forKey: k) } else { all[k] = v }
+        setOverridesDict(all)
+    }
+
+    func clearVaultOverrides(for vault: URL?) {
+        guard let k = vaultKey(for: vault) else { return }
+        var all = overridesDict()
+        all.removeValue(forKey: k)
+        setOverridesDict(all)
+    }
+
+    func hasVaultOverrides(for vault: URL?) -> Bool {
+        guard let k = vaultKey(for: vault) else { return false }
+        return !(overridesDict()[k]?.isEmpty ?? true)
+    }
+
+    func effectiveNewNoteFolder(for vault: URL?) -> String {
+        (vaultOverride(for: vault, key: Keys.newNoteFolder) as? String) ?? newNoteFolder
+    }
+
+    func effectiveShowProperties(for vault: URL?) -> Bool {
+        (vaultOverride(for: vault, key: Keys.showProperties) as? Bool) ?? showProperties
+    }
+
+    func effectiveConfirmBeforeDelete(for vault: URL?) -> Bool {
+        (vaultOverride(for: vault, key: Keys.confirmBeforeDelete) as? Bool) ?? confirmBeforeDelete
     }
 }

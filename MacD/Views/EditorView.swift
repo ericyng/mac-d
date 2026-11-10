@@ -131,7 +131,7 @@ struct EditorView: View {
         .onAppear {
             note.isDirty = false
             if !didApplyDefaults {
-                showProperties = settings.showProperties
+                showProperties = settings.effectiveShowProperties(for: store.vaultURL)
                 didApplyDefaults = true
             }
         }
