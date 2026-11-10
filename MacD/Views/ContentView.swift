@@ -5,6 +5,7 @@ struct ContentView: View {
     @StateObject private var settings = AppSettings.shared
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @State private var showCommandPalette = false
+    @State private var focusMode = false
 
     var body: some View {
         Group {
@@ -36,7 +37,7 @@ struct ContentView: View {
                         )
                 } detail: {
                     if let note = store.selectedNote {
-                        EditorView(note: note, store: store, settings: settings)
+                        EditorView(note: note, store: store, settings: settings, focusMode: $focusMode)
                     } else {
                         VStack {
                             Image(systemName: "doc.text")
@@ -62,6 +63,9 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .toggleCommandPalette)) { _ in
             showCommandPalette = true
+        }
+        .onChange(of: focusMode) { _, enabled in
+            columnVisibility = enabled ? .detailOnly : .all
         }
         .alert("Error", isPresented: Binding(
             get: { store.errorMessage != nil },

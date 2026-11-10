@@ -5,6 +5,7 @@ struct EditorView: View {
     @ObservedObject var note: Note
     @ObservedObject var store: VaultStore
     @ObservedObject var settings: AppSettings
+    @Binding var focusMode: Bool
     @State private var mode = 0 // 0 edit, 1 preview
     @State private var renameText = ""
     @State private var showRename = false
@@ -14,23 +15,25 @@ struct EditorView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Picker("", selection: $mode) {
-                    Text("Edit").tag(0)
-                    Text("Preview").tag(1)
+            if !focusMode {
+                HStack {
+                    Picker("", selection: $mode) {
+                        Text("Edit").tag(0)
+                        Text("Preview").tag(1)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 160)
+                    Spacer()
+                    if note.isDirty {
+                        Text("Unsaved")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
                 }
-                .pickerStyle(.segmented)
-                .frame(width: 160)
-                Spacer()
-                if note.isDirty {
-                    Text("Unsaved")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                }
-            }
-            .padding(8)
+                .padding(8)
 
-            Divider()
+                Divider()
+            }
 
             if !note.isLoaded {
                 VStack(spacing: 10) {
@@ -42,42 +45,43 @@ struct EditorView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if mode == 0 {
                 VStack(spacing: 0) {
-                    if showProperties {
+                    if showProperties && !focusMode {
                         PropertiesEditor(note: note, markDirty: markDirty)
                         Divider()
                     }
-                    TextEditor(text: $note.body)
-                        .font(.system(
-                            size: settings.editorFontSize,
-                            design: settings.editorMonospaced ? .monospaced : .default
-                        ))
-                        .padding(4)
-                        .onChange(of: note.body) { _, _ in markDirty() }
+                    MarkdownTextEditor(
+                        text: $note.body,
+                        fontSize: settings.editorFontSize,
+                        monospaced: settings.editorMonospaced,
+                        onTextChange: markDirty
+                    )
 
-                    let backs = store.backlinks(to: note)
-                    if !backs.isEmpty {
-                        Divider()
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Backlinks")
-                                .font(.caption.bold())
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 8)
-                            ForEach(backs.prefix(20)) { back in
-                                Button(back.title) {
-                                    store.selectedNoteID = back.url
-                                }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(.blue)
-                                .padding(.horizontal, 8)
-                            }
-                            if backs.count > 20 {
-                                Text("+ \(backs.count - 20) more")
-                                    .font(.caption)
+                    if !focusMode {
+                        let backs = store.backlinks(to: note)
+                        if !backs.isEmpty {
+                            Divider()
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Backlinks")
+                                    .font(.caption.bold())
                                     .foregroundStyle(.secondary)
                                     .padding(.horizontal, 8)
+                                ForEach(backs.prefix(20)) { back in
+                                    Button(back.title) {
+                                        store.selectedNoteID = back.url
+                                    }
+                                    .buttonStyle(.plain)
+                                    .foregroundStyle(.blue)
+                                    .padding(.horizontal, 8)
+                                }
+                                if backs.count > 20 {
+                                    Text("+ \(backs.count - 20) more")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 8)
+                                }
                             }
+                            .padding(.vertical, 6)
                         }
-                        .padding(.vertical, 6)
                     }
                 }
             } else {
@@ -98,14 +102,24 @@ struct EditorView: View {
         .navigationTitle(note.title)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button(showProperties ? "Hide Properties" : "Show Properties") {
-                    showProperties.toggle()
+                Button {
+                    focusMode.toggle()
+                } label: {
+                    Image(systemName: focusMode ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                 }
+                .help(focusMode ? "Exit Focus Mode" : "Focus Mode")
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button("Rename") {
-                    renameText = note.title
-                    showRename = true
+            if !focusMode {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(showProperties ? "Hide Properties" : "Show Properties") {
+                        showProperties.toggle()
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Rename") {
+                        renameText = note.title
+                        showRename = true
+                    }
                 }
             }
             ToolbarItem(placement: .primaryAction) {
