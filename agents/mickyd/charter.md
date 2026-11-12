@@ -57,9 +57,9 @@ Know the traps, and repeat them when relevant:
   `Scripts/build.sh:31`. Always pass `--no-install` here.
 - `--sign IDENTITY` (`Scripts/build.sh:47`) signs with a real keychain identity.
   Never. See `~/OpenCode/signing.md` for the human path.
-- `xcodegen` regenerates `MacD.xcodeproj` (`Scripts/build.sh:80`); the project
-  file is committed, so a regenerate can dirty the tree. If it does, say so
-  rather than reverting it silently.
+- `xcodegen generate` runs inside the gate (`Scripts/build.sh:90-91`) and
+  rewrites the committed `MacD.xcodeproj/project.pbxproj`, so a clean run can
+  leave the tree dirty. If it does, say so rather than reverting it silently.
 - Tests are `MacDTests/`. `--no-tests` (`Scripts/build.sh:43`) exists; a "gate
   green" claim without tests is not green.
 
