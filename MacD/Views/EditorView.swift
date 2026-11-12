@@ -60,13 +60,13 @@ struct EditorView: View {
                 })
             } else {
                 VStack(spacing: 0) {
-                    if showProperties && !focusMode {
+                    if showProperties && !focusMode && editorMode == .source {
                         PropertiesEditor(note: note, markDirty: markDirty)
                         Divider()
                     }
                     MarkdownTextEditor(
                         text: $note.body,
-                        fontSize: settings.editorFontSize,
+                        fontSize: editorMode == .livePreview ? settings.previewFontSize : settings.editorFontSize,
                         monospaced: settings.editorMonospaced,
                         renderStyle: editorMode == .livePreview ? .livePreview : .source,
                         onTextChange: markDirty
@@ -113,9 +113,11 @@ struct EditorView: View {
                 .help(focusMode ? "Exit Focus Mode" : "Focus Mode")
             }
             if !focusMode {
-                ToolbarItem(placement: .primaryAction) {
-                    Button(showProperties ? "Hide Properties" : "Show Properties") {
-                        showProperties.toggle()
+                if settings.editorMode == .source {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(showProperties ? "Hide Properties" : "Show Properties") {
+                            showProperties.toggle()
+                        }
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {

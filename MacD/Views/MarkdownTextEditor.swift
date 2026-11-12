@@ -340,12 +340,32 @@ enum MarkdownSyntaxHighlighter {
         textStorage.setAttributes([.font: baseFont, .foregroundColor: NSColor.labelColor], range: full)
 
         let selection = textView.selectedRange()
-        func isCursorActive(in range: NSRange) -> Bool {
+        let nsString = string as NSString
+        let cursorLoc = min(max(selection.location, 0), nsString.length)
+        let activeLineRange = nsString.lineRange(for: NSRange(location: cursorLoc == nsString.length && cursorLoc > 0 ? cursorLoc - 1 : cursorLoc, length: 0))
+
+        func isLineActive(_ range: NSRange) -> Bool {
             guard style == .livePreview else { return true }
             if selection.length == 0 {
-                return selection.location >= range.location && selection.location <= NSMaxRange(range)
+                return NSIntersectionRange(activeLineRange, range).length > 0
             }
-            return NSIntersectionRange(range, selection).length > 0
+            return NSIntersectionRange(range, selection).length > 0 || NSIntersectionRange(activeLineRange, range).length > 0
+        }
+
+        func hideMarker(_ range: NSRange) {
+            guard style == .livePreview, range.length > 0 else { return }
+            textStorage.addAttributes([
+                .foregroundColor: NSColor.clear,
+                .font: NSFont.systemFont(ofSize: 0.01)
+            ], range: range)
+        }
+
+        func revealMarker(_ range: NSRange) {
+            guard style == .livePreview, range.length > 0 else { return }
+            textStorage.addAttributes([
+                .foregroundColor: NSColor.secondaryLabelColor,
+                .font: baseFont
+            ], range: range)
         }
 
         // Block-level styling
@@ -353,10 +373,27 @@ enum MarkdownSyntaxHighlighter {
             let hashesRange = m.range(at: 1)
             let level = max(1, min(6, hashesRange.length))
             if style == .livePreview {
+                let active = isLineActive(m.range)
                 let scale: CGFloat = [1.8, 1.5, 1.3, 1.15, 1.05, 1.0][level - 1]
                 let hFont = NSFont.boldSystemFont(ofSize: baseSize * scale)
                 textStorage.addAttributes([.font: hFont, .foregroundColor: headingColor], range: m.range)
-                textStorage.addAttribute(.foregroundColor, value: isCursorActive(in: m.range) ? NSColor.secondaryLabelColor : dimColor, range: hashesRange)
+                if active {
+                    // show hashes and space as source on active line
+                    revealMarker(hashesRange)
+                    let spaceLoc = NSMaxRange(hashesRange)
+                    if spaceLoc < NSMaxRange(m.range) {
+                        let ch = nsString.substring(with: NSRange(location: spaceLoc, length: 1))
+                        if ch == " " { revealMarker(NSRange(location: spaceLoc, length: 1)) }
+                    }
+                } else {
+                    // hide hashes and following space for reading-like render
+                    hideMarker(hashesRange)
+                    let spaceLoc = NSMaxRange(hashesRange)
+                    if spaceLoc < NSMaxRange(m.range) {
+                        let ch = nsString.substring(with: NSRange(location: spaceLoc, length: 1))
+                        if ch == " " { hideMarker(NSRange(location: spaceLoc, length: 1)) }
+                    }
+                }
             } else {
                 textStorage.addAttributes([.foregroundColor: NSColor.systemBlue, .font: NSFont.boldSystemFont(ofSize: baseSize)], range: m.range)
             }
@@ -368,6 +405,28 @@ enum MarkdownSyntaxHighlighter {
             para.headIndent = 16
             para.firstLineHeadIndent = 16
             textStorage.addAttribute(.paragraphStyle, value: para, range: m.range)
+            if style == .livePreview {
+                // hide leading '>' markers when not on active line for reading-like look
+                let lineStr = nsString.substring(with: m.range)
+                var offset = 0
+                for ch in lineStr {
+                    if ch == " " || ch == "\t" { offset += 1; continue }
+                    if ch == ">" {
+                        let r = NSRange(location: m.range.location + offset, length: 1)
+                        if isLineActive(m.range) { revealMarker(r) } else { hideMarker(r) }
+                        offset += 1
+                        // hide optional space after >
+                        if offset < (lineStr as NSString).length {
+                            let next = (lineStr as NSString).substring(with: NSRange(location: offset, length: 1))
+                            if next == " " {
+                                let sr = NSRange(location: m.range.location + offset, length: 1)
+                                if isLineActive(m.range) { revealMarker(sr) } else { hideMarker(sr) }
+                            }
+                        }
+                        break
+                    } else { break }
+                }
+            }
         }
 
         for m in hrRE.matches(in: string, range: full) {
@@ -397,7 +456,7 @@ enum MarkdownSyntaxHighlighter {
             }
         }
 
-        // Inline styling (cursor-aware marker reveal in live preview)
+        // Inline styling (line-aware: active line shows source, others render reading-like)
         for m in codeRE.matches(in: string, range: full) {
             let mono = NSFont.monospacedSystemFont(ofSize: baseSize, weight: .regular)
             var attrs: [NSAttributedString.Key: Any] = [.foregroundColor: codeColor, .font: mono]
@@ -405,26 +464,39 @@ enum MarkdownSyntaxHighlighter {
                 attrs[.backgroundColor] = NSColor.quaternaryLabelColor
             }
             textStorage.addAttributes(attrs, range: m.range)
-            if style == .livePreview && !isCursorActive(in: m.range) && m.range.length >= 2 {
-                textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: m.range.location, length: 1))
-                textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: NSMaxRange(m.range) - 1, length: 1))
+            if style == .livePreview && m.range.length >= 2 {
+                let left = NSRange(location: m.range.location, length: 1)
+                let right = NSRange(location: NSMaxRange(m.range) - 1, length: 1)
+                if isLineActive(m.range) { revealMarker(left); revealMarker(right) }
+                else { hideMarker(left); hideMarker(right) }
             }
         }
 
         for m in fenceRE.matches(in: string, range: full) {
-            textStorage.addAttributes([
-                .foregroundColor: dimColor,
-                .font: NSFont.monospacedSystemFont(ofSize: baseSize, weight: .regular)
-            ], range: m.range)
+            if isLineActive(m.range) {
+                textStorage.addAttributes([
+                    .foregroundColor: dimColor,
+                    .font: NSFont.monospacedSystemFont(ofSize: baseSize, weight: .regular)
+                ], range: m.range)
+            } else {
+                // keep visible but subtle in reading-like mode
+                textStorage.addAttributes([
+                    .foregroundColor: dimColor,
+                    .font: NSFont.monospacedSystemFont(ofSize: max(baseSize - 1, 10), weight: .regular)
+                ], range: m.range)
+            }
         }
 
         for m in wikilinkRE.matches(in: string, range: full) {
             textStorage.addAttribute(.foregroundColor, value: wikiColor, range: m.range)
             if style == .livePreview {
                 textStorage.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: m.range)
-                if !isCursorActive(in: m.range) && m.range.length >= 4 {
-                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: m.range.location, length: 2))
-                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: NSMaxRange(m.range) - 2, length: 2))
+                if m.range.length >= 4 {
+                    let left = NSRange(location: m.range.location, length: 2)
+                    let right = NSRange(location: NSMaxRange(m.range) - 2, length: 2)
+                    // also hide alias pipe prefix marker context? keep simple: hide brackets when not active
+                    if isLineActive(m.range) { revealMarker(left); revealMarker(right) }
+                    else { hideMarker(left); hideMarker(right) }
                 }
             }
         }
@@ -433,30 +505,44 @@ enum MarkdownSyntaxHighlighter {
             textStorage.addAttribute(.foregroundColor, value: linkColor, range: m.range)
             if style == .livePreview {
                 textStorage.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: m.range)
+                // For reading-like feel, hide URL part () when not active and show text; keep simple by revealing all on active line
+                if !isLineActive(m.range) {
+                    // hide ](url) portion: find ]( in match
+                    let s = nsString.substring(with: m.range) as NSString
+                    let closeBracket = s.range(of: "](")
+                    if closeBracket.location != NSNotFound {
+                        let urlPart = NSRange(location: m.range.location + closeBracket.location, length: m.range.length - closeBracket.location)
+                        hideMarker(urlPart)
+                    }
+                    // hide leading [ as marker
+                    hideMarker(NSRange(location: m.range.location, length: 1))
+                } else {
+                    // ensure markers visible on active line
+                    textStorage.addAttribute(.foregroundColor, value: linkColor, range: m.range)
+                }
             }
         }
 
         for m in boldRE.matches(in: string, range: full) {
             let boldFont = NSFontManager.shared.convert(baseFont, toHaveTrait: .boldFontMask)
             textStorage.addAttribute(.font, value: boldFont, range: m.range)
-            if style == .livePreview && !isCursorActive(in: m.range) {
-                let markerLen = m.range.length >= 4 ? 2 : 0
-                if markerLen > 0 {
-                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: m.range.location, length: markerLen))
-                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: NSMaxRange(m.range) - markerLen, length: markerLen))
-                }
+            if style == .livePreview && m.range.length >= 4 {
+                let markerLen = 2
+                let left = NSRange(location: m.range.location, length: markerLen)
+                let right = NSRange(location: NSMaxRange(m.range) - markerLen, length: markerLen)
+                if isLineActive(m.range) { revealMarker(left); revealMarker(right) }
+                else { hideMarker(left); hideMarker(right) }
             }
         }
 
         for m in italicRE.matches(in: string, range: full) {
             let italicFont = NSFontManager.shared.convert(baseFont, toHaveTrait: .italicFontMask)
             textStorage.addAttributes([.font: italicFont, .foregroundColor: NSColor.secondaryLabelColor], range: m.range)
-            if style == .livePreview && !isCursorActive(in: m.range) {
-                let markerLen = m.range.length >= 2 ? 1 : 0
-                if markerLen > 0 {
-                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: m.range.location, length: markerLen))
-                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: NSMaxRange(m.range) - markerLen, length: markerLen))
-                }
+            if style == .livePreview && m.range.length >= 2 {
+                let left = NSRange(location: m.range.location, length: 1)
+                let right = NSRange(location: NSMaxRange(m.range) - 1, length: 1)
+                if isLineActive(m.range) { revealMarker(left); revealMarker(right) }
+                else { hideMarker(left); hideMarker(right) }
             }
         }
 
@@ -465,9 +551,11 @@ enum MarkdownSyntaxHighlighter {
                 .strikethroughStyle: NSUnderlineStyle.single.rawValue,
                 .foregroundColor: NSColor.secondaryLabelColor
             ], range: m.range)
-            if style == .livePreview && !isCursorActive(in: m.range) && m.range.length >= 4 {
-                textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: m.range.location, length: 2))
-                textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: NSMaxRange(m.range) - 2, length: 2))
+            if style == .livePreview && m.range.length >= 4 {
+                let left = NSRange(location: m.range.location, length: 2)
+                let right = NSRange(location: NSMaxRange(m.range) - 2, length: 2)
+                if isLineActive(m.range) { revealMarker(left); revealMarker(right) }
+                else { hideMarker(left); hideMarker(right) }
             }
         }
 
@@ -475,23 +563,8 @@ enum MarkdownSyntaxHighlighter {
             textStorage.addAttribute(.foregroundColor, value: tagColor, range: m.range)
         }
 
-        if style == .livePreview {
-            // Reveal heading hashes when cursor is on the heading line
-            for m in headingRE.matches(in: string, range: full) {
-                let hashesRange = m.range(at: 1)
-                if isCursorActive(in: m.range) {
-                    textStorage.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: hashesRange)
-                } else {
-                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: hashesRange)
-                }
-            }
-            // Reveal blockquote markers when cursor on line
-            for m in blockquoteRE.matches(in: string, range: full) {
-                if isCursorActive(in: m.range) {
-                    // keep quote color but ensure marker visible; no extra dimming applied beyond base
-                }
-            }
-        }
+        // heading/hash/blockquote marker visibility handled above per active line in live preview
+
 
         textStorage.endEditing()
         textView.typingAttributes[.font] = baseFont
