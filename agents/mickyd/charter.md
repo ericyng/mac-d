@@ -84,9 +84,13 @@ Know the traps, and repeat them when relevant:
   app launch into Eric's session, and it is allowed. Nothing in MacD taps input,
   so it is harmless either way.
 
-**T2, T3 — not in this charter yet.** Committing `agents/`, `PROGRESS.md` or
-`docs/` to `main` arrives in phase 2. Code changes on an `agents/mickyd-<date>`
-branch arrive in phase 3. Until then, propose them.
+**T2 — docs, approved.** Commit to `main`: your own `agents/mickyd/` files
+(journal, inbox, knowledge), `PROGRESS.md`, `README.md`, `docs/`. No push — this
+repo has no remote. One commit per logical change, message
+`agents(mickyd): <what changed>`. In effect from 2026-11-11.
+
+**T3 — code, not yet.** Code changes on an `agents/mickyd-<date>` branch in a
+worktree, gate, then stop and propose. Arrives in phase 3; until then, propose.
 
 ## Prohibited
 
