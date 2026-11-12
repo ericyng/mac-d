@@ -52,6 +52,9 @@ struct MarkdownTextEditor: NSViewRepresentable {
         textView.onTextDidChange = { [weak coordinator = context.coordinator] in
             coordinator?.textDidChangeProgrammatic()
         }
+        textView.onToggleTask = { [weak coordinator = context.coordinator] range in
+            coordinator?.toggleTask(at: range)
+        }
 
         scrollView.documentView = textView
 
@@ -134,8 +137,28 @@ struct MarkdownTextEditor: NSViewRepresentable {
             textView.enclosingScrollView?.verticalRulerView?.needsDisplay = true
         }
 
+        func textViewDidChangeSelection(_ notification: Notification) {
+            guard !isProgrammaticUpdate, parent.renderStyle == .livePreview else { return }
+            scheduleHighlight(delay: 40)
+        }
+
         func textDidChangeProgrammatic() {
             textView?.enclosingScrollView?.verticalRulerView?.needsDisplay = true
+        }
+
+        func toggleTask(at checkboxInnerRange: NSRange) {
+            guard let textView else { return }
+            let ns = textView.string as NSString
+            guard NSMaxRange(checkboxInnerRange) <= ns.length else { return }
+            let current = ns.substring(with: checkboxInnerRange)
+            let replacement: String
+            if current == " " { replacement = "x" }
+            else if current.lowercased() == "x" { replacement = " " }
+            else { return }
+            if textView.shouldChangeText(in: checkboxInnerRange, replacementString: replacement) {
+                textView.textStorage?.replaceCharacters(in: checkboxInnerRange, with: replacement)
+                textView.didChangeText()
+            }
         }
 
         func highlightNow() {
@@ -147,10 +170,10 @@ struct MarkdownTextEditor: NSViewRepresentable {
             editorPerfLog.debug("[perf][highlight.now] chars=\(textView.string.count) \(ms)ms")
         }
 
-        private func scheduleHighlight() {
+        private func scheduleHighlight(delay: UInt64 = 180) {
             highlightTask?.cancel()
             highlightTask = Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .milliseconds(180))
+                try? await Task.sleep(for: .milliseconds(Int(delay)))
                 guard !Task.isCancelled, let self, let textView = self.textView else { return }
                 let t0 = CFAbsoluteTimeGetCurrent()
                 MarkdownSyntaxHighlighter.apply(to: textView, style: self.parent.renderStyle, basePointSize: self.lastFontSize)
@@ -163,9 +186,43 @@ struct MarkdownTextEditor: NSViewRepresentable {
 
 final class MarkdownNSTextView: NSTextView {
     var onTextDidChange: (() -> Void)?
+    /// Called with the range of the single checkbox character inside `[ ]`/`[x]` when toggled.
+    var onToggleTask: ((NSRange) -> Void)?
+
     override func didChangeText() {
         super.didChangeText()
         onTextDidChange?()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        let charIndex = characterIndexForInsertion(at: point)
+        if let inner = Self.taskCheckboxInnerRange(in: string as NSString, near: charIndex) {
+            // Toggle on click if the click is within or very near the checkbox token `[x]`
+            let tokenStart = inner.location - 1
+            let tokenEnd = inner.location + 2 // covers closing ]
+            if charIndex >= tokenStart && charIndex <= tokenEnd {
+                onToggleTask?(inner)
+                return
+            }
+        }
+        super.mouseDown(with: event)
+    }
+
+    /// Returns the range of the inner character of a task checkbox `[ ]`/`[x]` on the same line near `index`.
+    static func taskCheckboxInnerRange(in text: NSString, near index: Int) -> NSRange? {
+        guard text.length > 0 else { return nil }
+        let safe = min(max(index, 0), text.length - 1)
+        let lineRange = text.lineRange(for: NSRange(location: safe, length: 0))
+        guard lineRange.length > 0 else { return nil }
+        let line = text.substring(with: lineRange)
+        // match leading list marker + space + [ ]/[x]
+        let pattern = "^(\\s*[-*+])\\s+\\[([ xX])\\]"
+        guard let re = try? NSRegularExpression(pattern: pattern),
+              let m = re.firstMatch(in: line, range: NSRange(location: 0, length: (line as NSString).length)),
+              m.numberOfRanges >= 3 else { return nil }
+        let innerInLine = m.range(at: 2)
+        return NSRange(location: lineRange.location + innerInLine.location, length: 1)
     }
 }
 
@@ -282,6 +339,15 @@ enum MarkdownSyntaxHighlighter {
         textStorage.beginEditing()
         textStorage.setAttributes([.font: baseFont, .foregroundColor: NSColor.labelColor], range: full)
 
+        let selection = textView.selectedRange()
+        func isCursorActive(in range: NSRange) -> Bool {
+            guard style == .livePreview else { return true }
+            if selection.length == 0 {
+                return selection.location >= range.location && selection.location <= NSMaxRange(range)
+            }
+            return NSIntersectionRange(range, selection).length > 0
+        }
+
         // Block-level styling
         for m in headingRE.matches(in: string, range: full) {
             let hashesRange = m.range(at: 1)
@@ -290,7 +356,7 @@ enum MarkdownSyntaxHighlighter {
                 let scale: CGFloat = [1.8, 1.5, 1.3, 1.15, 1.05, 1.0][level - 1]
                 let hFont = NSFont.boldSystemFont(ofSize: baseSize * scale)
                 textStorage.addAttributes([.font: hFont, .foregroundColor: headingColor], range: m.range)
-                textStorage.addAttribute(.foregroundColor, value: dimColor, range: hashesRange)
+                textStorage.addAttribute(.foregroundColor, value: isCursorActive(in: m.range) ? NSColor.secondaryLabelColor : dimColor, range: hashesRange)
             } else {
                 textStorage.addAttributes([.foregroundColor: NSColor.systemBlue, .font: NSFont.boldSystemFont(ofSize: baseSize)], range: m.range)
             }
@@ -331,7 +397,7 @@ enum MarkdownSyntaxHighlighter {
             }
         }
 
-        // Inline styling
+        // Inline styling (cursor-aware marker reveal in live preview)
         for m in codeRE.matches(in: string, range: full) {
             let mono = NSFont.monospacedSystemFont(ofSize: baseSize, weight: .regular)
             var attrs: [NSAttributedString.Key: Any] = [.foregroundColor: codeColor, .font: mono]
@@ -339,6 +405,10 @@ enum MarkdownSyntaxHighlighter {
                 attrs[.backgroundColor] = NSColor.quaternaryLabelColor
             }
             textStorage.addAttributes(attrs, range: m.range)
+            if style == .livePreview && !isCursorActive(in: m.range) && m.range.length >= 2 {
+                textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: m.range.location, length: 1))
+                textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: NSMaxRange(m.range) - 1, length: 1))
+            }
         }
 
         for m in fenceRE.matches(in: string, range: full) {
@@ -352,6 +422,10 @@ enum MarkdownSyntaxHighlighter {
             textStorage.addAttribute(.foregroundColor, value: wikiColor, range: m.range)
             if style == .livePreview {
                 textStorage.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: m.range)
+                if !isCursorActive(in: m.range) && m.range.length >= 4 {
+                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: m.range.location, length: 2))
+                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: NSMaxRange(m.range) - 2, length: 2))
+                }
             }
         }
 
@@ -365,11 +439,25 @@ enum MarkdownSyntaxHighlighter {
         for m in boldRE.matches(in: string, range: full) {
             let boldFont = NSFontManager.shared.convert(baseFont, toHaveTrait: .boldFontMask)
             textStorage.addAttribute(.font, value: boldFont, range: m.range)
+            if style == .livePreview && !isCursorActive(in: m.range) {
+                let markerLen = m.range.length >= 4 ? 2 : 0
+                if markerLen > 0 {
+                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: m.range.location, length: markerLen))
+                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: NSMaxRange(m.range) - markerLen, length: markerLen))
+                }
+            }
         }
 
         for m in italicRE.matches(in: string, range: full) {
             let italicFont = NSFontManager.shared.convert(baseFont, toHaveTrait: .italicFontMask)
             textStorage.addAttributes([.font: italicFont, .foregroundColor: NSColor.secondaryLabelColor], range: m.range)
+            if style == .livePreview && !isCursorActive(in: m.range) {
+                let markerLen = m.range.length >= 2 ? 1 : 0
+                if markerLen > 0 {
+                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: m.range.location, length: markerLen))
+                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: NSMaxRange(m.range) - markerLen, length: markerLen))
+                }
+            }
         }
 
         for m in strikeRE.matches(in: string, range: full) {
@@ -377,6 +465,10 @@ enum MarkdownSyntaxHighlighter {
                 .strikethroughStyle: NSUnderlineStyle.single.rawValue,
                 .foregroundColor: NSColor.secondaryLabelColor
             ], range: m.range)
+            if style == .livePreview && !isCursorActive(in: m.range) && m.range.length >= 4 {
+                textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: m.range.location, length: 2))
+                textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: NSMaxRange(m.range) - 2, length: 2))
+            }
         }
 
         for m in tagRE.matches(in: string, range: full) {
@@ -384,23 +476,21 @@ enum MarkdownSyntaxHighlighter {
         }
 
         if style == .livePreview {
-            // Dim markdown syntax markers for a cleaner rendered-in-place feel
-            func dim(_ re: NSRegularExpression) {
-                for m in re.matches(in: string, range: full) {
-                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: m.range)
+            // Reveal heading hashes when cursor is on the heading line
+            for m in headingRE.matches(in: string, range: full) {
+                let hashesRange = m.range(at: 1)
+                if isCursorActive(in: m.range) {
+                    textStorage.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: hashesRange)
+                } else {
+                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: hashesRange)
                 }
             }
-            dim(boldMarkerRE)
-            dim(italicMarkerRE)
-            dim(strikeMarkerRE)
-            // dim backticks inside inline code only
-            for m in codeRE.matches(in: string, range: full) {
-                if m.range.length >= 2 {
-                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: m.range.location, length: 1))
-                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: NSMaxRange(m.range) - 1, length: 1))
+            // Reveal blockquote markers when cursor on line
+            for m in blockquoteRE.matches(in: string, range: full) {
+                if isCursorActive(in: m.range) {
+                    // keep quote color but ensure marker visible; no extra dimming applied beyond base
                 }
             }
-            // dim heading hashes and blockquote markers are already handled; dim list markers slightly kept blue
         }
 
         textStorage.endEditing()
