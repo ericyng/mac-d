@@ -459,40 +459,80 @@ enum MarkdownSyntaxHighlighter {
             taskLineRanges.contains { NSIntersectionRange($0, range).length > 0 }
         }
 
+        // Precompute list matches for grouping (so ordered items share numbering)
+        struct ListItem { let match: NSTextCheckingResult; let marker: NSRange; let line: NSRange; let isOrdered: Bool; let indent: Int }
+        var listItems: [ListItem] = []
         for m in listRE.matches(in: string, range: full) {
             guard m.numberOfRanges > 1 else { continue }
             let marker = m.range(at: 1)
             let lineRange = nsString.lineRange(for: m.range)
-            if isTaskLine(lineRange) {
-                // keep task marker visible/styled, but don't add bullet list formatting
-                textStorage.addAttribute(.foregroundColor, value: NSColor.systemBlue, range: marker)
-                continue
-            }
+            if isTaskLine(lineRange) { continue }
             let markerText = nsString.substring(with: marker).trimmingCharacters(in: .whitespaces)
             let isOrdered = markerText.first?.isNumber == true
-            let active = isLineActive(lineRange)
-
-            if style == .livePreview && !active {
-                // Hide source marker + following space and render with NSTextList for reading-like bullets/numbers
-                let markerAndSpaceLen = NSMaxRange(m.range) - lineRange.location - (marker.location - lineRange.location)
-                let hideLen = max(m.range.length - (marker.location - lineRange.location), marker.length + 1)
-                let hideRange = NSRange(location: marker.location, length: min(hideLen, NSMaxRange(lineRange) - marker.location))
-                hideMarker(hideRange)
-
-                let para = NSMutableParagraphStyle()
-                let indent = CGFloat(max(0, (nsString.substring(with: NSRange(location: lineRange.location, length: marker.location - lineRange.location)) as NSString).length)) * 8 + 20
-                para.headIndent = indent
-                para.firstLineHeadIndent = indent - 14
-                let list = NSTextList(markerFormat: isOrdered ? .decimal : .disc, options: 0)
-                para.textLists = [list]
-                textStorage.addAttribute(.paragraphStyle, value: para, range: lineRange)
+            let indentStr = nsString.substring(with: NSRange(location: lineRange.location, length: marker.location - lineRange.location))
+            let indent = (indentStr as NSString).length
+            listItems.append(ListItem(match: m, marker: marker, line: lineRange, isOrdered: isOrdered, indent: indent))
+        }
+        // Build groups of consecutive list items with same orderedness and indent (simple continuation)
+        var groups: [[ListItem]] = []
+        var current: [ListItem] = []
+        for (i, item) in listItems.enumerated() {
+            if current.isEmpty {
+                current = [item]
             } else {
-                // Source/active line: show raw marker
-                if style == .livePreview { revealMarker(marker) }
-                textStorage.addAttribute(.foregroundColor, value: NSColor.systemBlue, range: marker)
-                if style == .source {
-                    // keep plain
+                let prev = current.last!
+                let contiguous = NSMaxRange(prev.line) == item.line.location
+                let sameKind = prev.isOrdered == item.isOrdered && prev.indent == item.indent
+                if contiguous && sameKind {
+                    current.append(item)
+                } else {
+                    groups.append(current)
+                    current = [item]
                 }
+            }
+            if i == listItems.count - 1 { groups.append(current) }
+        }
+
+        for group in groups {
+            guard let first = group.first else { continue }
+            let sharedList = NSTextList(markerFormat: first.isOrdered ? .decimal : .disc, options: 0)
+            // Determine starting value from first item's source number if ordered
+            if first.isOrdered {
+                let markerText = nsString.substring(with: first.marker).trimmingCharacters(in: .whitespaces)
+                let numStr = markerText.dropLast() // drop '.'
+                if let start = Int(numStr), start > 1 {
+                    sharedList.startingItemNumber = start
+                }
+            }
+            for item in group {
+                let marker = item.marker
+                let lineRange = item.line
+                let m = item.match
+                let active = isLineActive(lineRange)
+
+                if style == .livePreview && !active {
+                    let hideLen = max(m.range.length - (marker.location - lineRange.location), marker.length + 1)
+                    let hideRange = NSRange(location: marker.location, length: min(hideLen, NSMaxRange(lineRange) - marker.location))
+                    hideMarker(hideRange)
+
+                    let para = NSMutableParagraphStyle()
+                    let indentLevel = item.indent
+                    let baseIndent = CGFloat(indentLevel) * 8 + 22
+                    para.headIndent = baseIndent
+                    para.firstLineHeadIndent = baseIndent - 16
+                    para.textLists = [sharedList]
+                    textStorage.addAttribute(.paragraphStyle, value: para, range: lineRange)
+                } else {
+                    if style == .livePreview { revealMarker(marker) }
+                    textStorage.addAttribute(.foregroundColor, value: NSColor.systemBlue, range: marker)
+                }
+            }
+        }
+
+        // Ensure task markers stay blue (they were skipped from listItems)
+        for m in taskRE.matches(in: string, range: full) {
+            if m.numberOfRanges > 1 {
+                textStorage.addAttribute(.foregroundColor, value: NSColor.systemBlue, range: m.range(at: 1))
             }
         }
 
