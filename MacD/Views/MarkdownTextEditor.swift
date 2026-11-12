@@ -354,6 +354,7 @@ enum MarkdownSyntaxHighlighter {
 
         func hideMarker(_ range: NSRange) {
             guard style == .livePreview, range.length > 0 else { return }
+            // Collapse marker width for a rendered/reading-like appearance on inactive lines.
             textStorage.addAttributes([
                 .foregroundColor: NSColor.clear,
                 .font: NSFont.systemFont(ofSize: 0.01)
