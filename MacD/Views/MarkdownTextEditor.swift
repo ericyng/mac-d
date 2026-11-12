@@ -368,6 +368,10 @@ enum MarkdownSyntaxHighlighter {
             ], range: range)
         }
 
+        // Default paragraph style (clears list/quote styles from previous passes on unchanged text storage reuse patterns)
+        let defaultPara = NSParagraphStyle.default
+        textStorage.addAttribute(.paragraphStyle, value: defaultPara, range: full)
+
         // Block-level styling
         for m in headingRE.matches(in: string, range: full) {
             let hashesRange = m.range(at: 1)
@@ -433,14 +437,10 @@ enum MarkdownSyntaxHighlighter {
             textStorage.addAttributes([.foregroundColor: dimColor, .strikethroughStyle: NSUnderlineStyle.single.rawValue], range: m.range)
         }
 
-        for m in listRE.matches(in: string, range: full) {
-            if m.numberOfRanges > 1 {
-                let marker = m.range(at: 1)
-                textStorage.addAttribute(.foregroundColor, value: NSColor.systemBlue, range: marker)
-            }
-        }
-
+        // Collect task line ranges to avoid treating them as plain list bullets
+        var taskLineRanges: [NSRange] = []
         for m in taskRE.matches(in: string, range: full) {
+            taskLineRanges.append(m.range)
             if m.numberOfRanges > 2 {
                 let box = m.range(at: 2)
                 let boxStr = (string as NSString).substring(with: box).lowercased()
@@ -449,9 +449,49 @@ enum MarkdownSyntaxHighlighter {
                     .foregroundColor: checked ? NSColor.systemGreen : NSColor.secondaryLabelColor,
                     .font: NSFont.monospacedSystemFont(ofSize: baseSize, weight: .semibold)
                 ], range: box)
-                if checked {
+                if checked && !isLineActive(m.range) {
                     textStorage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: m.range)
                     textStorage.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: m.range)
+                }
+            }
+        }
+        func isTaskLine(_ range: NSRange) -> Bool {
+            taskLineRanges.contains { NSIntersectionRange($0, range).length > 0 }
+        }
+
+        for m in listRE.matches(in: string, range: full) {
+            guard m.numberOfRanges > 1 else { continue }
+            let marker = m.range(at: 1)
+            let lineRange = nsString.lineRange(for: m.range)
+            if isTaskLine(lineRange) {
+                // keep task marker visible/styled, but don't add bullet list formatting
+                textStorage.addAttribute(.foregroundColor, value: NSColor.systemBlue, range: marker)
+                continue
+            }
+            let markerText = nsString.substring(with: marker).trimmingCharacters(in: .whitespaces)
+            let isOrdered = markerText.first?.isNumber == true
+            let active = isLineActive(lineRange)
+
+            if style == .livePreview && !active {
+                // Hide source marker + following space and render with NSTextList for reading-like bullets/numbers
+                let markerAndSpaceLen = NSMaxRange(m.range) - lineRange.location - (marker.location - lineRange.location)
+                let hideLen = max(m.range.length - (marker.location - lineRange.location), marker.length + 1)
+                let hideRange = NSRange(location: marker.location, length: min(hideLen, NSMaxRange(lineRange) - marker.location))
+                hideMarker(hideRange)
+
+                let para = NSMutableParagraphStyle()
+                let indent = CGFloat(max(0, (nsString.substring(with: NSRange(location: lineRange.location, length: marker.location - lineRange.location)) as NSString).length)) * 8 + 20
+                para.headIndent = indent
+                para.firstLineHeadIndent = indent - 14
+                let list = NSTextList(markerFormat: isOrdered ? .decimal : .disc, options: 0)
+                para.textLists = [list]
+                textStorage.addAttribute(.paragraphStyle, value: para, range: lineRange)
+            } else {
+                // Source/active line: show raw marker
+                if style == .livePreview { revealMarker(marker) }
+                textStorage.addAttribute(.foregroundColor, value: NSColor.systemBlue, range: marker)
+                if style == .source {
+                    // keep plain
                 }
             }
         }
