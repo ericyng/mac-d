@@ -646,6 +646,105 @@ final class VaultStore: ObservableObject {
         refreshDerived()
     }
 
+    // MARK: - Folder mutations
+
+    func renameFolder(_ folder: String, to newName: String) {
+        guard let root = vaultRoot else { return }
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.contains("/") else {
+            errorMessage = "Folder name cannot be empty or contain /"
+            return
+        }
+        let oldURL = root.appendingPathComponent(folder)
+        let parent = oldURL.deletingLastPathComponent()
+        let newURL = parent.appendingPathComponent(trimmed)
+        guard newURL != oldURL else { return }
+        if FileManager.default.fileExists(atPath: newURL.path) {
+            errorMessage = "A folder named \"\(trimmed)\" already exists there"
+            return
+        }
+        suppressWatcherBriefly()
+        do {
+            try FileManager.default.moveItem(at: oldURL, to: newURL)
+            let parentRel = folder.contains("/") ? (folder as NSString).deletingLastPathComponent : ""
+            let newFolderPath = parentRel.isEmpty ? trimmed : (parentRel as NSString).appendingPathComponent(trimmed)
+            updateSelectionAfterFolderMove(from: folder, to: newFolderPath)
+            loadNotes()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func moveFolder(_ folder: String, to destinationParent: String?) {
+        guard let root = vaultRoot else { return }
+        let dest = (destinationParent ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !dest.isEmpty && (dest == folder || dest.hasPrefix(folder + "/")) {
+            errorMessage = "Cannot move a folder into itself"
+            return
+        }
+        let oldURL = root.appendingPathComponent(folder)
+        let folderName = (folder as NSString).lastPathComponent
+        let destDir = dest.isEmpty ? root : root.appendingPathComponent(dest)
+        let newURL = destDir.appendingPathComponent(folderName)
+        guard newURL != oldURL else { return }
+        if FileManager.default.fileExists(atPath: newURL.path) {
+            errorMessage = "A folder named \"\(folderName)\" already exists in that location"
+            return
+        }
+        suppressWatcherBriefly()
+        do {
+            if !dest.isEmpty {
+                try FileManager.default.createDirectory(at: destDir, withIntermediateDirectories: true)
+            }
+            try FileManager.default.moveItem(at: oldURL, to: newURL)
+            let newFolderPath = dest.isEmpty ? folderName : (dest as NSString).appendingPathComponent(folderName)
+            updateSelectionAfterFolderMove(from: folder, to: newFolderPath)
+            loadNotes()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func trashFolder(_ folder: String) {
+        guard let root = vaultRoot else { return }
+        let url = root.appendingPathComponent(folder)
+        suppressWatcherBriefly()
+        var resultingURL: NSURL?
+        do {
+            try FileManager.default.trashItem(at: url, resultingItemURL: &resultingURL)
+            if selectedFolder == folder || (selectedFolder?.hasPrefix(folder + "/") ?? false) {
+                selectedFolder = nil
+            }
+            if let selected = selectedNoteID, let note = noteIndex[selected],
+               note.folder == folder || note.folder.hasPrefix(folder + "/") {
+                selectedNoteID = nil
+            }
+            recentlyDeleted = nil
+            loadNotes()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func revealFolderInFinder(_ folder: String) {
+        guard let root = vaultRoot else { return }
+        let url = root.appendingPathComponent(folder)
+        NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: url.path)
+    }
+
+    private func updateSelectionAfterFolderMove(from oldFolder: String, to newFolder: String) {
+        if selectedFolder == oldFolder {
+            selectedFolder = newFolder
+        } else if let sel = selectedFolder, sel.hasPrefix(oldFolder + "/") {
+            selectedFolder = newFolder + String(sel.dropFirst(oldFolder.count))
+        }
+        if let selected = selectedNoteID, let note = noteIndex[selected] {
+            if note.folder == oldFolder || note.folder.hasPrefix(oldFolder + "/") {
+                selectedNoteID = nil
+            }
+        }
+    }
+
     private func sortNotes() {
         notes.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
