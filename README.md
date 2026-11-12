@@ -68,7 +68,23 @@ asset catalog lives at `MacD/Assets.xcassets/AppIcon.appiconset`; `project.yml` 
 
 ## Build
 
-Open `MacD.xcodeproj` in Xcode and run the `MacD` scheme, or:
+Open `MacD.xcodeproj` in Xcode and run the `MacD` scheme, or build/test/install with the script:
+
+```
+Scripts/build.sh --debug --no-install   # quick local build + tests
+Scripts/build.sh                        # test, build Release, sign, install to /Applications, launch
+Scripts/build.sh --no-tests --no-launch # build + sign + install without running tests or launching
+```
+
+The script signs with a stable local identity when one exists, so rebuilds keep any TCC grants and the designated requirement stays tied to the bundle id and key (not the build cdhash). To create it once on this machine:
+
+```
+Scripts/create-signing-identity.sh
+```
+
+Without that identity the script falls back to an ad hoc, identifier-only signature (grants survive rebuilds, but are broader than a key-scoped identity). See `../signing.md` for the full runbook.
+
+You can also build directly:
 
 ```
 xcodegen generate
