@@ -5,4 +5,17 @@ proposals a day and 6 waiting at once.
 
 ## open questions
 
+- 2026-11-11 — Is `xcodegen 2.46.0`'s output byte-identical to the committed
+  `MacD.xcodeproj/project.pbxproj`? A clean tree after a gate run suggests yes,
+  but nothing has compared them explicitly.
+
 ## proposals
+
+### `--no-sign` flag for `Scripts/build.sh`
+
+- Proposed 2026-11-11
+- `--no-install` still signs; on a machine with the local identity that means
+  unlocking `macd-signing.keychain-db`. Add `--no-sign` (skip
+  `Scripts/build.sh:141-169`) so an agent verification run is signature-free by
+  construction rather than by which files happen to exist.
+- Status: waiting

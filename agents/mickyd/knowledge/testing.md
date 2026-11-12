@@ -68,6 +68,14 @@ Scripts/check.sh                   # does not exist in this repo
 
 - Always pass `--no-install`; the default installs to /Applications and launches
   (`Scripts/build.sh:29-31,235-242`).
+- `--no-install` exits before install and launch (`Scripts/build.sh:194-198`), so
+  "no launch" comes from that early exit, not from `--no-launch` — `--no-launch`
+  only affects the path after an install actually happens.
+- Signing still runs. On this Mac no local identity exists, so the gate falls back
+  to ad hoc and touches no keychain; see `build-and-sign.md`.
+- The test step starts the app binary as the test host: `TEST_HOST` is
+  `MacD.app/Contents/MacOS/MacD` (`project.yml:47-48`). That is the host process,
+  not an app launch into the session, and MacD taps no input.
 - `--no-tests` exists (`Scripts/build.sh:43`) but a run without tests is **not** a
   green gate. Do not use it to make a run pass.
 - The gate regenerates the committed `MacD.xcodeproj` via `xcodegen`

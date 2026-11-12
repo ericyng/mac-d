@@ -24,6 +24,36 @@ needs no identity at all.
 Rules out: `--sign`, `SIGN_IDENTITY=`, `security unlock-keychain`, and
 `create-signing-identity.sh` from an agent run.
 
+## 2026-11-11 — the gate may sign, but nothing may create an identity
+
+Qualifies the earlier 2026-11-11 entry: that entry says a verification run "needs
+no identity at all". The stronger statement is: it needs no identity *supplied by
+the agent*, and on a machine with the local identity the script will use it unless
+told otherwise.
+
+Why: `--no-install` still runs the signing step and there is no `--no-sign` flag
+(`Scripts/build.sh:141-169`). On this Mac both identity files are absent, so the
+gate falls back to ad hoc and touches no keychain; on a machine where they exist
+the script unlocks `macd-signing.keychain-db` and signs with `MacD Local Signing`
+(`Scripts/build.sh:144-153`). That is the gate's documented behaviour, it creates
+and replaces nothing, and it changes no TCC state — so an agent run may let it
+happen.
+
+Rules out: `--sign`, `SIGN_IDENTITY=`, `create-signing-identity.sh`, manual
+`security lock-keychain`/`unlock-keychain`, and `tccutil`. Also rules out adding
+a home-made `--no-sign` to the script: that is a proposal
+(`agents/mickyd/inbox.md`), not an improvisation.
+
+## 2026-11-11 — the hosted test run is not an "app launch"
+
+Why: `MacDTests` is hosted, so `xcodebuild test` starts
+`MacD.app/Contents/MacOS/MacD` (`project.yml:47-48`). The prohibition on launching
+the app exists to keep a second copy out of Eric's session; a test-host process
+that exits when the suite ends is not that.
+
+Rules out: reading the prohibition so strictly that the gate becomes impossible
+to run — which would make T1 verification meaningless.
+
 ## 2026-11-11 — `mac-d` has no remote, and the agent does not add one
 
 Why: `git -C ~/OpenCode/mac-d remote` is empty on 2026-11-11. The repo is local by

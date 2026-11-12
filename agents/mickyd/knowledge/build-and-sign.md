@@ -52,6 +52,18 @@ run, use `--no-install`; that exits before install and launch at
    identifier-only: any bundle with that id matches the requirement (the script
    says so at `:168`).
 
+**Signing is unconditional.** There is no `--no-sign` flag on 2026-11-11, so
+`--no-install` still runs the signing step. Which path it takes depends on
+machine state, not flags:
+
+- On this Mac both identity files are **absent** (checked 2026-11-11), so the gate
+  falls back to ad hoc and touches no keychain.
+- On a machine where both exist, the gate runs `security unlock-keychain` and
+  signs with `MacD Local Signing` (`Scripts/build.sh:144-153`). That is the gate's
+  documented step and is allowed for an agent run: it creates nothing, replaces
+  nothing, and changes no TCC state. A proposal to add `--no-sign` is in
+  `agents/mickyd/inbox.md`; until it lands, do not improvise one.
+
 Why the local identity matters: a plain ad hoc signature pins the exact binary,
 so every rebuild looks like a new app to TCC and grants are dropped; the local
 identity's designated requirement stays tied to bundle id + key, so TCC grants
@@ -78,6 +90,11 @@ codesign --verify --deep --strict build/DerivedData/Build/Products/Release/MacD.
 codesign -dv --verbose=4 build/DerivedData/Build/Products/Release/MacD.app
 plutil -p build/DerivedData/Build/Products/Release/MacD.app/Contents/Info.plist
 ```
+
+The app lands at `$DERIVED/Build/Products/$CONFIG/MacD.app`
+(`Scripts/build.sh:136`), i.e. under `build/DerivedData/`, **not**
+`build/MacD.app` — that path does not exist (`ls -d build/MacD.app` → *No such
+file or directory*, 2026-11-11).
 
 - `--verbose=4` is required: plain `codesign -dv` stops printing `Authority` on
   recent macOS, which made a certificate-signed build look ad hoc —

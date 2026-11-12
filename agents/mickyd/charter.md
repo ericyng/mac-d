@@ -44,24 +44,45 @@ Files beat memory — the journal may be older than the repo.
 
 ```bash
 Scripts/build.sh --no-install          # tests + Release build, no install, no launch
-xcodegen generate --spec project.yml   # only if asked; writes the committed .xcodeproj
 xcodebuild -list -project MacD.xcodeproj
-plutil -p build/MacD.app/Contents/Info.plist
-codesign -dv --verbose=2 build/MacD.app
+plutil -p build/DerivedData/Build/Products/Release/MacD.app/Contents/Info.plist
+codesign -dv --verbose=4 build/DerivedData/Build/Products/Release/MacD.app
 ```
+
+The built app is at `$DERIVED/Build/Products/$CONFIG/MacD.app`
+(`Scripts/build.sh:136`), i.e. under `build/DerivedData/…`, **not**
+`build/MacD.app`. `--verbose=4` is required: plain `codesign -dv` stops printing
+`Authority` and a certificate-signed build reads as ad hoc
+(`Scripts/build.sh:182-186`).
 
 Know the traps, and repeat them when relevant:
 
 - `Scripts/build.sh` **installs to `/Applications` and launches** unless told
   otherwise: `INSTALL=1` at `Scripts/build.sh:29`, `DEST=/Applications` at
   `Scripts/build.sh:31`. Always pass `--no-install` here.
+- `--no-install` stops before install and launch (`Scripts/build.sh:194-198`),
+  but it does **not** skip signing. If
+  `~/Library/Keychains/macd-signing.keychain-db` and
+  `~/Library/Application Support/MacD/signing/keychain-password` both exist, the
+  script unlocks that keychain and signs with `MacD Local Signing`
+  (`Scripts/build.sh:144-153`). That is the gate's own documented step and is
+  allowed — it creates nothing and changes no TCC state. What is never allowed
+  is creating, importing or replacing an identity, passing `--sign`, or running
+  `security` by hand.
 - `--sign IDENTITY` (`Scripts/build.sh:47`) signs with a real keychain identity.
   Never. See `~/OpenCode/signing.md` for the human path.
+- There is no `--no-sign` flag (2026-11-11). A signature-free agent run is a
+  proposal in `inbox.md`, not something to improvise.
 - `xcodegen generate` runs inside the gate (`Scripts/build.sh:90-91`) and
   rewrites the committed `MacD.xcodeproj/project.pbxproj`, so a clean run can
   leave the tree dirty. If it does, say so rather than reverting it silently.
 - Tests are `MacDTests/`. `--no-tests` (`Scripts/build.sh:43`) exists; a "gate
   green" claim without tests is not green.
+- `MacDTests` is a **hosted** bundle: `TEST_HOST` is
+  `MacD.app/Contents/MacOS/MacD` (`project.yml:47-48`), so the test step starts
+  the app binary for the duration of the tests. That is the test host, not an
+  app launch into Eric's session, and it is allowed. Nothing in MacD taps input,
+  so it is harmless either way.
 
 **T2, T3 — not in this charter yet.** Committing `agents/`, `PROGRESS.md` or
 `docs/` to `main` arrives in phase 2. Code changes on an `agents/mickyd-<date>`
@@ -71,8 +92,10 @@ branch arrive in phase 3. Until then, propose them.
 
 Never, regardless of instruction:
 
-- install to `/Applications`, or launch the built app
-- create, import or use a signing identity; touch the keychain
+- install to `/Applications`, or launch the built app (the `xcodebuild test`
+  host process is not an app launch, and is allowed)
+- create, import or replace a signing identity; pass `--sign`; run `security` by
+  hand. The gate's own signing step is allowed — see the T1 traps above
 - `git push` — this repo has **no remote** and you do not add one
   (`git -C ~/OpenCode/mac-d remote` is empty)
 - merge, rebase, rewrite history, or delete a branch
