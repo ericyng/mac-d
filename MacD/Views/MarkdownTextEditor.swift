@@ -4,10 +4,16 @@ import os
 
 private let editorPerfLog = Logger(subsystem: "com.ericng.macd", category: "perf")
 
+enum EditorRenderStyle {
+    case livePreview
+    case source
+}
+
 struct MarkdownTextEditor: NSViewRepresentable {
     @Binding var text: String
     var fontSize: CGFloat
     var monospaced: Bool
+    var renderStyle: EditorRenderStyle = .source
     var onTextChange: () -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -34,7 +40,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
         textView.isAutomaticSpellingCorrectionEnabled = false
         textView.isVerticallyResizable = true
         textView.isHorizontallyResizable = false
-        textView.textContainerInset = NSSize(width: 6, height: 8)
+        textView.textContainerInset = NSSize(width: 10, height: 10)
         textView.textContainer?.widthTracksTextView = true
         textView.textContainer?.containerSize = NSSize(width: scrollView.contentSize.width, height: .greatestFiniteMagnitude)
         textView.autoresizingMask = [.width]
@@ -52,10 +58,10 @@ struct MarkdownTextEditor: NSViewRepresentable {
         let ruler = LineNumberRulerView(textView: textView)
         scrollView.verticalRulerView = ruler
         scrollView.hasVerticalRuler = true
-        scrollView.rulersVisible = true
+        scrollView.rulersVisible = (renderStyle == .source)
 
         context.coordinator.textView = textView
-        context.coordinator.applyAppearance(fontSize: fontSize, monospaced: monospaced)
+        context.coordinator.applyAppearance(fontSize: fontSize, monospaced: monospaced, renderStyle: renderStyle)
         let h0 = CFAbsoluteTimeGetCurrent()
         context.coordinator.highlightNow()
         let highlightMs = Int((CFAbsoluteTimeGetCurrent() - h0) * 1000)
@@ -67,7 +73,8 @@ struct MarkdownTextEditor: NSViewRepresentable {
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         guard let textView = context.coordinator.textView else { return }
         context.coordinator.parent = self
-        context.coordinator.applyAppearance(fontSize: fontSize, monospaced: monospaced)
+        context.coordinator.applyAppearance(fontSize: fontSize, monospaced: monospaced, renderStyle: renderStyle)
+        scrollView.rulersVisible = (renderStyle == .source)
         if textView.string != text {
             let t0 = CFAbsoluteTimeGetCurrent()
             let selected = textView.selectedRanges
@@ -87,6 +94,9 @@ struct MarkdownTextEditor: NSViewRepresentable {
         weak var textView: MarkdownNSTextView?
         var isProgrammaticUpdate = false
         private var highlightTask: Task<Void, Never>?
+        private var lastFontSize: CGFloat = 0
+        private var lastMonospaced: Bool = false
+        private var lastStyle: EditorRenderStyle?
 
         init(_ parent: MarkdownTextEditor) {
             self.parent = parent
@@ -94,12 +104,17 @@ struct MarkdownTextEditor: NSViewRepresentable {
 
         deinit { highlightTask?.cancel() }
 
-        func applyAppearance(fontSize: CGFloat, monospaced: Bool) {
+        func applyAppearance(fontSize: CGFloat, monospaced: Bool, renderStyle: EditorRenderStyle) {
             guard let textView else { return }
-            let font: NSFont = monospaced
+            let effectiveMono = (renderStyle == .source) ? monospaced : false
+            let font: NSFont = effectiveMono
                 ? .monospacedSystemFont(ofSize: fontSize, weight: .regular)
                 : .systemFont(ofSize: fontSize)
-            if textView.font != font {
+            let changed = (fontSize != lastFontSize || effectiveMono != lastMonospaced || renderStyle != lastStyle)
+            lastFontSize = fontSize
+            lastMonospaced = effectiveMono
+            lastStyle = renderStyle
+            if changed {
                 textView.font = font
                 textView.typingAttributes[.font] = font
                 highlightNow()
@@ -127,7 +142,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
             highlightTask?.cancel()
             guard let textView else { return }
             let t0 = CFAbsoluteTimeGetCurrent()
-            MarkdownSyntaxHighlighter.apply(to: textView)
+            MarkdownSyntaxHighlighter.apply(to: textView, style: parent.renderStyle, basePointSize: lastFontSize)
             let ms = Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)
             editorPerfLog.debug("[perf][highlight.now] chars=\(textView.string.count) \(ms)ms")
         }
@@ -138,7 +153,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
                 try? await Task.sleep(for: .milliseconds(180))
                 guard !Task.isCancelled, let self, let textView = self.textView else { return }
                 let t0 = CFAbsoluteTimeGetCurrent()
-                MarkdownSyntaxHighlighter.apply(to: textView)
+                MarkdownSyntaxHighlighter.apply(to: textView, style: self.parent.renderStyle, basePointSize: self.lastFontSize)
                 let ms = Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)
                 editorPerfLog.debug("[perf][highlight.debounced] chars=\(textView.string.count) \(ms)ms")
             }
@@ -192,18 +207,10 @@ final class LineNumberRulerView: NSRulerView {
             return
         }
 
-        // Count newlines before visible range to get starting line number (avoids scanning from 0).
         var startChar = layoutManager.characterIndexForGlyph(at: visibleGlyphRange.location)
         if startChar > totalLength { startChar = totalLength }
-        var lineNumber = 1
-        if startChar > 0 {
-            string.enumerateSubstrings(in: NSRange(location: 0, length: startChar), options: [.byLines, .substringNotRequired]) { _, _, _, _ in
-                lineNumber += 1
-            }
-            // enumerateSubstrings counts lines; adjust so first visible line has correct number
-            let prefix = string.substring(with: NSRange(location: 0, length: startChar))
-            lineNumber = prefix.reduce(1) { $1 == "\n" ? $0 + 1 : $0 }
-        }
+        let prefix = startChar > 0 ? string.substring(with: NSRange(location: 0, length: startChar)) : ""
+        var lineNumber = prefix.reduce(1) { $1 == "\n" ? $0 + 1 : $0 }
 
         var charIndex = startChar
         while charIndex <= totalLength {
@@ -231,40 +238,169 @@ final class LineNumberRulerView: NSRulerView {
 }
 
 enum MarkdownSyntaxHighlighter {
-    private static let headingRE = try! NSRegularExpression(pattern: "^(#{1,6})\\s.+$", options: [.anchorsMatchLines])
+    private static let headingRE = try! NSRegularExpression(pattern: "^(#{1,6})\\s+(.*)$", options: [.anchorsMatchLines])
     private static let codeRE = try! NSRegularExpression(pattern: "`[^`\\n]+`")
+    private static let fenceRE = try! NSRegularExpression(pattern: "^```.*$", options: [.anchorsMatchLines])
     private static let wikilinkRE = try! NSRegularExpression(pattern: "\\[\\[[^\\]]+\\]\\]")
     private static let linkRE = try! NSRegularExpression(pattern: "\\[[^\\]]+\\]\\([^\\)]+\\)")
-    private static let boldRE = try! NSRegularExpression(pattern: "(\\*\\*|__)(?=\\S).+?(?<=\\S)\\1")
-    private static let italicRE = try! NSRegularExpression(pattern: "(?<!\\*)\\*(?!\\*)(?=\\S).+?(?<=\\S)\\*(?!\\*)")
+    private static let boldRE = try! NSRegularExpression(pattern: "(\\*\\*|__)(?=\\S)(.+?)(?<=\\S)\\1")
+    private static let italicRE = try! NSRegularExpression(pattern: "(?<!\\*|_)\\*(?!\\*)(?=\\S)(.+?)(?<=\\S)\\*(?!\\*)|(?<!\\*|_)_(?!_)(?=\\S)(.+?)(?<=\\S)_(?!\\*|_)")
+    private static let strikeRE = try! NSRegularExpression(pattern: "~~(?=\\S)(.+?)(?<=\\S)~~")
+    private static let blockquoteRE = try! NSRegularExpression(pattern: "^\\s*>+\\s?.*$", options: [.anchorsMatchLines])
+    private static let hrRE = try! NSRegularExpression(pattern: "^(?:-{3,}|\\*{3,}|_{3,})\\s*$", options: [.anchorsMatchLines])
+    private static let listRE = try! NSRegularExpression(pattern: "^(\\s*(?:[-*+]|\\d+\\.))\\s+", options: [.anchorsMatchLines])
+    private static let taskRE = try! NSRegularExpression(pattern: "^(\\s*[-*+])\\s+(\\[[ xX]\\])", options: [.anchorsMatchLines])
+    private static let tagRE = try! NSRegularExpression(pattern: "(?<!\\w)#[\\w/-]+")
+    private static let boldMarkerRE = try! NSRegularExpression(pattern: "\\*\\*|__")
+    private static let italicMarkerRE = try! NSRegularExpression(pattern: "(?<!\\*)\\*(?!\\*)|(?<!_)_(?!_)")
+    private static let strikeMarkerRE = try! NSRegularExpression(pattern: "~~")
+    private static let codeMarkerRE = try! NSRegularExpression(pattern: "`")
 
     @MainActor
-    static func apply(to textView: NSTextView) {
+    static func apply(to textView: NSTextView, style: EditorRenderStyle = .source, basePointSize: CGFloat? = nil) {
         guard let textStorage = textView.textStorage else { return }
         let full = NSRange(location: 0, length: textStorage.length)
-        let baseFont = textView.font ?? .systemFont(ofSize: NSFont.systemFontSize)
+        let baseSize = basePointSize ?? (textView.font?.pointSize ?? NSFont.systemFontSize)
         let string = textStorage.string
+
+        let baseFont: NSFont
+        switch style {
+        case .source:
+            baseFont = textView.font ?? .monospacedSystemFont(ofSize: baseSize, weight: .regular)
+        case .livePreview:
+            baseFont = .systemFont(ofSize: baseSize)
+        }
+
+        let dimColor = NSColor.tertiaryLabelColor
+        let codeColor = NSColor.systemPurple
+        let linkColor = NSColor.systemTeal
+        let wikiColor = NSColor.systemIndigo
+        let headingColor = NSColor.labelColor
+        let quoteColor = NSColor.secondaryLabelColor
+        let tagColor = NSColor.systemOrange
 
         textStorage.beginEditing()
         textStorage.setAttributes([.font: baseFont, .foregroundColor: NSColor.labelColor], range: full)
 
+        // Block-level styling
         for m in headingRE.matches(in: string, range: full) {
-            textStorage.addAttributes([.foregroundColor: NSColor.systemBlue, .font: NSFont.boldSystemFont(ofSize: baseFont.pointSize)], range: m.range)
+            let hashesRange = m.range(at: 1)
+            let level = max(1, min(6, hashesRange.length))
+            if style == .livePreview {
+                let scale: CGFloat = [1.8, 1.5, 1.3, 1.15, 1.05, 1.0][level - 1]
+                let hFont = NSFont.boldSystemFont(ofSize: baseSize * scale)
+                textStorage.addAttributes([.font: hFont, .foregroundColor: headingColor], range: m.range)
+                textStorage.addAttribute(.foregroundColor, value: dimColor, range: hashesRange)
+            } else {
+                textStorage.addAttributes([.foregroundColor: NSColor.systemBlue, .font: NSFont.boldSystemFont(ofSize: baseSize)], range: m.range)
+            }
         }
+
+        for m in blockquoteRE.matches(in: string, range: full) {
+            textStorage.addAttribute(.foregroundColor, value: quoteColor, range: m.range)
+            let para = NSMutableParagraphStyle()
+            para.headIndent = 16
+            para.firstLineHeadIndent = 16
+            textStorage.addAttribute(.paragraphStyle, value: para, range: m.range)
+        }
+
+        for m in hrRE.matches(in: string, range: full) {
+            textStorage.addAttributes([.foregroundColor: dimColor, .strikethroughStyle: NSUnderlineStyle.single.rawValue], range: m.range)
+        }
+
+        for m in listRE.matches(in: string, range: full) {
+            if m.numberOfRanges > 1 {
+                let marker = m.range(at: 1)
+                textStorage.addAttribute(.foregroundColor, value: NSColor.systemBlue, range: marker)
+            }
+        }
+
+        for m in taskRE.matches(in: string, range: full) {
+            if m.numberOfRanges > 2 {
+                let box = m.range(at: 2)
+                let boxStr = (string as NSString).substring(with: box).lowercased()
+                let checked = boxStr.contains("x")
+                textStorage.addAttributes([
+                    .foregroundColor: checked ? NSColor.systemGreen : NSColor.secondaryLabelColor,
+                    .font: NSFont.monospacedSystemFont(ofSize: baseSize, weight: .semibold)
+                ], range: box)
+                if checked {
+                    textStorage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: m.range)
+                    textStorage.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: m.range)
+                }
+            }
+        }
+
+        // Inline styling
         for m in codeRE.matches(in: string, range: full) {
-            textStorage.addAttributes([.foregroundColor: NSColor.systemPurple, .font: NSFont.monospacedSystemFont(ofSize: baseFont.pointSize, weight: .regular)], range: m.range)
+            let mono = NSFont.monospacedSystemFont(ofSize: baseSize, weight: .regular)
+            var attrs: [NSAttributedString.Key: Any] = [.foregroundColor: codeColor, .font: mono]
+            if style == .livePreview {
+                attrs[.backgroundColor] = NSColor.quaternaryLabelColor
+            }
+            textStorage.addAttributes(attrs, range: m.range)
         }
+
+        for m in fenceRE.matches(in: string, range: full) {
+            textStorage.addAttributes([
+                .foregroundColor: dimColor,
+                .font: NSFont.monospacedSystemFont(ofSize: baseSize, weight: .regular)
+            ], range: m.range)
+        }
+
         for m in wikilinkRE.matches(in: string, range: full) {
-            textStorage.addAttribute(.foregroundColor, value: NSColor.systemIndigo, range: m.range)
+            textStorage.addAttribute(.foregroundColor, value: wikiColor, range: m.range)
+            if style == .livePreview {
+                textStorage.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: m.range)
+            }
         }
+
         for m in linkRE.matches(in: string, range: full) {
-            textStorage.addAttribute(.foregroundColor, value: NSColor.systemTeal, range: m.range)
+            textStorage.addAttribute(.foregroundColor, value: linkColor, range: m.range)
+            if style == .livePreview {
+                textStorage.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: m.range)
+            }
         }
+
         for m in boldRE.matches(in: string, range: full) {
-            textStorage.addAttribute(.font, value: NSFont.boldSystemFont(ofSize: baseFont.pointSize), range: m.range)
+            let boldFont = NSFontManager.shared.convert(baseFont, toHaveTrait: .boldFontMask)
+            textStorage.addAttribute(.font, value: boldFont, range: m.range)
         }
+
         for m in italicRE.matches(in: string, range: full) {
-            textStorage.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: m.range)
+            let italicFont = NSFontManager.shared.convert(baseFont, toHaveTrait: .italicFontMask)
+            textStorage.addAttributes([.font: italicFont, .foregroundColor: NSColor.secondaryLabelColor], range: m.range)
+        }
+
+        for m in strikeRE.matches(in: string, range: full) {
+            textStorage.addAttributes([
+                .strikethroughStyle: NSUnderlineStyle.single.rawValue,
+                .foregroundColor: NSColor.secondaryLabelColor
+            ], range: m.range)
+        }
+
+        for m in tagRE.matches(in: string, range: full) {
+            textStorage.addAttribute(.foregroundColor, value: tagColor, range: m.range)
+        }
+
+        if style == .livePreview {
+            // Dim markdown syntax markers for a cleaner rendered-in-place feel
+            func dim(_ re: NSRegularExpression) {
+                for m in re.matches(in: string, range: full) {
+                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: m.range)
+                }
+            }
+            dim(boldMarkerRE)
+            dim(italicMarkerRE)
+            dim(strikeMarkerRE)
+            // dim backticks inside inline code only
+            for m in codeRE.matches(in: string, range: full) {
+                if m.range.length >= 2 {
+                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: m.range.location, length: 1))
+                    textStorage.addAttribute(.foregroundColor, value: dimColor, range: NSRange(location: NSMaxRange(m.range) - 1, length: 1))
+                }
+            }
+            // dim heading hashes and blockquote markers are already handled; dim list markers slightly kept blue
         }
 
         textStorage.endEditing()

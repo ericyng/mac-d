@@ -91,6 +91,30 @@ enum PreviewThemeChoice: String, CaseIterable, Identifiable {
     }
 }
 
+enum EditorMode: String, CaseIterable, Identifiable {
+    case livePreview
+    case source
+    case reading
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .livePreview: "Live Preview"
+        case .source: "Source"
+        case .reading: "Reading"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .livePreview: "pencil.and.scribble"
+        case .source: "chevron.left.forwardslash.chevron.right"
+        case .reading: "doc.richtext"
+        }
+    }
+}
+
 // MARK: - Settings
 
 /// Persisted user preferences. A single shared instance keeps every window in
@@ -103,6 +127,7 @@ final class AppSettings: ObservableObject {
         static let appearance = "settings.appearance"
         static let accent = "settings.accent"
         static let previewTheme = "settings.previewTheme"
+        static let editorMode = "settings.editorMode"
 
         static let editorFontSize = "settings.editorFontSize"
         static let editorMonospaced = "settings.editorMonospaced"
@@ -142,6 +167,10 @@ final class AppSettings: ObservableObject {
 
     @Published var previewTheme: PreviewThemeChoice {
         didSet { defaults.set(previewTheme.rawValue, forKey: Keys.previewTheme) }
+    }
+
+    @Published var editorMode: EditorMode {
+        didSet { defaults.set(editorMode.rawValue, forKey: Keys.editorMode) }
     }
 
     // MARK: Fonts
@@ -235,6 +264,8 @@ final class AppSettings: ObservableObject {
             AccentChoice(rawValue: string(Keys.accent, "system")) ?? .system)
         _previewTheme = Published(initialValue:
             PreviewThemeChoice(rawValue: string(Keys.previewTheme, "gitHub")) ?? .gitHub)
+        _editorMode = Published(initialValue:
+            EditorMode(rawValue: string(Keys.editorMode, "livePreview")) ?? .livePreview)
 
         _editorFontSize = Published(initialValue: double(Keys.editorFontSize, 13))
         _editorMonospaced = Published(initialValue: bool(Keys.editorMonospaced, true))
@@ -268,6 +299,7 @@ final class AppSettings: ObservableObject {
         appearance = .system
         accent = .system
         previewTheme = .gitHub
+        editorMode = .livePreview
         editorFontSize = 13
         editorMonospaced = true
         previewFontSize = 15
@@ -292,6 +324,7 @@ final class AppSettings: ObservableObject {
             Keys.appearance: appearance.rawValue,
             Keys.accent: accent.rawValue,
             Keys.previewTheme: previewTheme.rawValue,
+            Keys.editorMode: editorMode.rawValue,
             Keys.editorFontSize: editorFontSize,
             Keys.editorMonospaced: editorMonospaced,
             Keys.previewFontSize: previewFontSize,
@@ -320,6 +353,7 @@ final class AppSettings: ObservableObject {
         if let v = obj[Keys.appearance] as? String, let x = AppearanceMode(rawValue: v) { appearance = x }
         if let v = obj[Keys.accent] as? String, let x = AccentChoice(rawValue: v) { accent = x }
         if let v = obj[Keys.previewTheme] as? String, let x = PreviewThemeChoice(rawValue: v) { previewTheme = x }
+        if let v = obj[Keys.editorMode] as? String, let x = EditorMode(rawValue: v) { editorMode = x }
         if let v = obj[Keys.editorFontSize] as? Double { editorFontSize = v }
         if let v = obj[Keys.editorMonospaced] as? Bool { editorMonospaced = v }
         if let v = obj[Keys.previewFontSize] as? Double { previewFontSize = v }

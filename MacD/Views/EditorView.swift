@@ -6,23 +6,25 @@ struct EditorView: View {
     @ObservedObject var store: VaultStore
     @ObservedObject var settings: AppSettings
     @Binding var focusMode: Bool
-    @State private var mode = 0 // 0 edit, 1 preview
     @State private var renameText = ""
     @State private var showRename = false
     @State private var showProperties = true
     @State private var didApplyDefaults = false
     @State private var autoSaveTask: Task<Void, Never>?
 
+    private var editorMode: EditorMode { settings.editorMode }
+
     var body: some View {
         VStack(spacing: 0) {
             if !focusMode {
                 HStack {
-                    Picker("", selection: $mode) {
-                        Text("Edit").tag(0)
-                        Text("Preview").tag(1)
+                    Picker("", selection: $settings.editorMode) {
+                        ForEach(EditorMode.allCases) { mode in
+                            Label(mode.label, systemImage: mode.symbol).tag(mode)
+                        }
                     }
                     .pickerStyle(.segmented)
-                    .frame(width: 160)
+                    .frame(width: 320)
                     Spacer()
                     if note.isDirty {
                         Text("Unsaved")
@@ -43,7 +45,20 @@ struct EditorView: View {
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if mode == 0 {
+            } else if editorMode == .reading {
+                ScrollView {
+                    Markdown(WikilinkMarkdown.preprocess(note.body))
+                        .markdownTheme(settings.previewTheme.theme)
+                        .markdownTextStyle { FontSize(settings.previewFontSize) }
+                        .textSelection(.enabled)
+                        .frame(maxWidth: settings.previewLineWidth, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding()
+                }
+                .environment(\.openURL, OpenURLAction { url in
+                    openWikilink(url)
+                })
+            } else {
                 VStack(spacing: 0) {
                     if showProperties && !focusMode {
                         PropertiesEditor(note: note, markDirty: markDirty)
@@ -53,6 +68,7 @@ struct EditorView: View {
                         text: $note.body,
                         fontSize: settings.editorFontSize,
                         monospaced: settings.editorMonospaced,
+                        renderStyle: editorMode == .livePreview ? .livePreview : .source,
                         onTextChange: markDirty
                     )
 
@@ -84,19 +100,6 @@ struct EditorView: View {
                         }
                     }
                 }
-            } else {
-                ScrollView {
-                    Markdown(WikilinkMarkdown.preprocess(note.body))
-                        .markdownTheme(settings.previewTheme.theme)
-                        .markdownTextStyle { FontSize(settings.previewFontSize) }
-                        .textSelection(.enabled)
-                        .frame(maxWidth: settings.previewLineWidth, alignment: .leading)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding()
-                }
-                .environment(\.openURL, OpenURLAction { url in
-                    openWikilink(url)
-                })
             }
         }
         .navigationTitle(note.title)
@@ -151,8 +154,6 @@ struct EditorView: View {
     }
 
     private func markDirty() {
-        // Avoid publishing on every keystroke once the note is already dirty;
-        // only restart the debounce timer.
         if !note.isDirty { note.isDirty = true }
         autoSaveTask?.cancel()
         guard settings.autoSaveEnabled else { return }
