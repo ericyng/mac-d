@@ -7,6 +7,7 @@
 #   Scripts/build.sh --no-tests          skip the unit tests
 #   Scripts/build.sh --no-install        build and verify only
 #   Scripts/build.sh --no-launch         install without launching the app
+#   Scripts/build.sh --no-sign           skip signing and leave the build unsigned
 #   Scripts/build.sh --dest DIR          install somewhere other than /Applications
 #   Scripts/build.sh --sign IDENTITY     sign with a keychain identity instead of the local/ad hoc path
 #
@@ -28,6 +29,7 @@ CONFIG="Release"
 RUN_TESTS=1
 INSTALL=1
 LAUNCH=1
+SIGN=1
 DEST="/Applications"
 SIGN_IDENTITY="${SIGN_IDENTITY:-}"
 
@@ -43,6 +45,7 @@ while [[ $# -gt 0 ]]; do
         --no-tests) RUN_TESTS=0 ;;
         --no-install) INSTALL=0 ;;
         --no-launch) LAUNCH=0 ;;
+        --no-sign) SIGN=0 ;;
         --dest) DEST="${2:?--dest needs a directory}"; shift ;;
         --sign) SIGN_IDENTITY="${2:?--sign needs an identity}"; shift ;;
         -h|--help) usage ;;
@@ -62,8 +65,18 @@ info() { echo "  $*"; }
 warn() { echo "  ${YELLOW}!${RESET} $*"; }
 fail() { echo "${RED}✗ $*${RESET}" >&2; exit 1; }
 
+# An unsigned bundle cannot be installed usefully (arm64 will not execute it),
+# so refuse the combination rather than copy a dead app into $DEST.
+if [[ $SIGN -eq 0 && $INSTALL -eq 1 ]]; then
+    fail "--no-sign builds an unsigned app, which cannot be installed; add --no-install"
+fi
+
 SIGN_ARGS=()
-if [[ -n "$SIGN_IDENTITY" ]]; then
+if [[ $SIGN -eq 0 ]]; then
+    # Keep Xcode from ad hoc signing the product during the build: otherwise the
+    # bundle would still carry a signature the script did not make.
+    SIGN_ARGS=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
+elif [[ -n "$SIGN_IDENTITY" ]]; then
     SIGN_ARGS=(CODE_SIGN_IDENTITY="$SIGN_IDENTITY" CODE_SIGNING_REQUIRED=YES CODE_SIGNING_ALLOWED=YES)
 fi
 
@@ -118,6 +131,15 @@ fi
 
 # ---------------------------------------------------------------------------
 step "Building ($CONFIG)"
+BUILT_APP="$DERIVED/Build/Products/$CONFIG/$APP_NAME.app"
+if [[ $SIGN -eq 0 && -e "$BUILT_APP" ]]; then
+    # An incremental build reuses the product of an earlier signed run, seal and
+    # embedded signature included, and xcodebuild with signing disabled will not
+    # touch either. Rebuild the app from scratch so "unsigned" describes this
+    # invocation rather than whatever happened to be lying in $DERIVED.
+    rm -rf "$BUILT_APP"
+    info "discarded the previous build (it may carry a signature)"
+fi
 BUILD_LOG="$(mktemp -t macd-build)"
 if ! xcodebuild \
     -project MacD.xcodeproj \
@@ -133,13 +155,14 @@ fi
 grep -E "warning: " "$BUILD_LOG" | grep -v appintentsmetadataprocessor | head -5 || true
 rm -f "$BUILD_LOG"
 
-BUILT_APP="$DERIVED/Build/Products/$CONFIG/$APP_NAME.app"
 [[ -d "$BUILT_APP" ]] || fail "expected app not found at $BUILT_APP"
 info "built $BUILT_APP"
 
 # ---------------------------------------------------------------------------
 step "Signing"
-if [[ -n "$SIGN_IDENTITY" ]]; then
+if [[ $SIGN -eq 0 ]]; then
+    info "signing skipped (--no-sign)"
+elif [[ -n "$SIGN_IDENTITY" ]]; then
     info "signed with $SIGN_IDENTITY"
 elif [[ -f "$LOCAL_KEYCHAIN" && -f "$LOCAL_PASSWORD_FILE" ]]; then
     security unlock-keychain -p "$(cat "$LOCAL_PASSWORD_FILE")" "$LOCAL_KEYCHAIN" >/dev/null 2>&1 \
@@ -170,7 +193,16 @@ fi
 
 # ---------------------------------------------------------------------------
 step "Verifying bundle"
-codesign --verify --deep --strict "$BUILT_APP" 2>/dev/null || fail "code signature does not verify"
+if [[ $SIGN -eq 0 ]]; then
+    # --no-sign means the bundle is never codesign-sealed: a codesign-signed
+    # bundle always has Contents/_CodeSignature, and `codesign --verify` rejects
+    # this one. The linker still stamps the executable itself (arm64 requires
+    # that), which `codesign -dv` reports as adhoc,linker-signed.
+    [[ ! -e "$BUILT_APP/Contents/_CodeSignature" ]] \
+        || fail "--no-sign was given but $BUILT_APP was codesign-signed"
+else
+    codesign --verify --deep --strict "$BUILT_APP" 2>/dev/null || fail "code signature does not verify"
+fi
 
 plist() { /usr/libexec/PlistBuddy -c "Print $1" "$BUILT_APP/Contents/Info.plist" 2>/dev/null || echo ""; }
 
@@ -183,8 +215,14 @@ BUILD_NUMBER="$(plist CFBundleVersion)"
 # recent macOS versions, which made a certificate-signed build look ad hoc.
 # awk must read to the end: exiting on the match closes the pipe and, with
 # `pipefail`, kills the build with SIGPIPE.
-SIGNATURE="$(codesign -dv --verbose=4 "$BUILT_APP" 2>&1 | awk -F= '/^Authority=/{a=$2} END{if (a != "") print a}')"
-[[ -n "$SIGNATURE" ]] || SIGNATURE="ad hoc"
+if [[ $SIGN -eq 0 ]]; then
+    # codesign -dv still reports the linker's stub as adhoc; nothing here sealed
+    # the bundle or gave it a designated requirement.
+    SIGNATURE="unsigned (linker adhoc only)"
+else
+    SIGNATURE="$(codesign -dv --verbose=4 "$BUILT_APP" 2>&1 | awk -F= '/^Authority=/{a=$2} END{if (a != "") print a}')"
+    [[ -n "$SIGNATURE" ]] || SIGNATURE="ad hoc"
+fi
 info "bundle id   $BUNDLE_ID"
 info "version     $VERSION ($BUILD_NUMBER)"
 info "signature   $SIGNATURE"
