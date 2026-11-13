@@ -74,9 +74,10 @@ Open `MacD.xcodeproj` in Xcode and run the `MacD` scheme, or build/test/install 
 Scripts/build.sh --debug --no-install   # quick local build + tests
 Scripts/build.sh                        # test, build Release, sign, install to /Applications, launch
 Scripts/build.sh --no-tests --no-launch # build + sign + install without running tests or launching
+Scripts/build.sh --no-install --no-sign # test + build + verify without signing (the app will not launch)
 ```
 
-The script signs with a stable local identity when one exists, so rebuilds keep any TCC grants and the designated requirement stays tied to the bundle id and key (not the build cdhash). To create it once on this machine:
+The script signs with a stable local identity when one exists, so rebuilds keep any TCC grants and the designated requirement stays tied to the bundle id and key (not the build cdhash). `--no-sign` skips signing entirely: the bundle is never sealed, has no designated requirement and cannot be launched, so it is for verification runs only, and the script refuses to combine it with install. To create the identity once on this machine:
 
 ```
 Scripts/create-signing-identity.sh
