@@ -25,7 +25,7 @@ run, use `--no-install`; that exits before install and launch at
    `Scripts/build.sh:79-85`.
 2. `xcodegen generate` when available — `Scripts/build.sh:90-91`. **This rewrites
    the committed `MacD.xcodeproj/project.pbxproj`** (`README.md:90`,
-   `PROGRESS.md:188-189`), so a clean run can still dirty the tree. Say so; do
+   `PROGRESS.md:239-240`), so a clean run can still dirty the tree. Say so; do
    not revert it silently.
 3. Tests in Debug with `-derivedDataPath build/DerivedData` —
    `Scripts/build.sh:98-117`. It greps the log for the "All tests" line and
@@ -126,4 +126,4 @@ xcodebuild -project MacD.xcodeproj -scheme MacD -configuration Debug \
   -destination 'platform=macOS' build
 ```
 
-— `README.md:87-92`, `PROGRESS.md:170-177`.
+— `README.md:87-92`, `PROGRESS.md:207-226`.

@@ -15,7 +15,7 @@ preferences.
   a dev run cannot silently become the saved vault —
   `VaultStore.swift:69-70`, `README.md:94-103`.
 - The root is canonicalized with `realpath(3)`; note URLs must be built from the
-  canonical root (`VaultStore.swift:54-56`, `PROGRESS.md:183-184`).
+  canonical root (`VaultStore.swift:54-56`, `PROGRESS.md:234-235`).
 
 ## Files MacD owns
 
@@ -23,7 +23,7 @@ preferences.
   package descendants — `VaultScanner.swift:13,24,31`.
 - MacD writes `.md` files and nothing else in the vault. There is no sidecar
   index on disk: tags, wikilink targets and backlinks are in-memory caches
-  (`PROGRESS.md:36,44`).
+  (`PROGRESS.md:45,53`).
 
 ## Frontmatter
 
@@ -34,7 +34,7 @@ preferences.
   deliberate; it stops a note that opens with a horizontal rule from losing its
   text.
 - The Properties panel edits frontmatter rows in place (add/remove) —
-  `README.md:11`, `PROGRESS.md:26`.
+  `README.md:11`, `PROGRESS.md:33`.
 
 ## Tags
 
@@ -46,17 +46,17 @@ preferences.
 ## Wikilinks
 
 - Supported forms: `[[target]]`, `[[target|alias]]`, `Folder/Note`, and
-  `#heading` anchors — `PROGRESS.md:39`, `MacDTests.swift:52-58`.
+  `#heading` anchors — `PROGRESS.md:48`, `MacDTests.swift:52-58`.
 - A bare `[[#heading]]` is not a note target and must not resolve to the empty
   name — `MacDTests.swift:52-58`.
 - Resolution order: source folder first, then shallowest path; title index rather
-  than a vault scan (`PROGRESS.md:42`).
+  than a vault scan (`PROGRESS.md:51`).
 - Missing targets are created in the source note's folder, Obsidian-style
-  (`PROGRESS.md:43`).
+  (`PROGRESS.md:52`).
 - `[[…]]` inside fenced or inline code is left alone — `MacDTests.swift:60-66`,
   `MacDTests.swift:68-78`.
 - Backlinks are shown under the editor and cached per target
-  (`PROGRESS.md:44`).
+  (`PROGRESS.md:53`).
 
 ## Autosave and external edits
 
@@ -74,7 +74,7 @@ preferences.
 - Files that are not downloaded are **skipped** during tag indexing, so opening a
   vault never starts a download storm — `VaultTagIndexer.swift:5-6,53-60`,
   `README.md:35-36`. Recorded measurement: 473 not-downloaded notes skipped
-  (`PROGRESS.md:95`).
+  (`PROGRESS.md:133-134`).
 - Download is on demand — iCloud status badges and a manual download action,
   commit `4947806` (2026-11-09).
 - A note that is still loading shows a spinner in the editor rather than blocking
@@ -83,5 +83,4 @@ preferences.
 ## Deletion
 
 - Deletions move to Trash with a temporary undo; they are no longer permanent —
-  commit `c333693` (2026-11-09). `PROGRESS.md:106` still says the opposite; see
-  `known-issues.md`.
+  commit `c333693` (2026-11-09). `PROGRESS.md:35-36` and `:156` now say so.

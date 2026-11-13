@@ -5,9 +5,8 @@ What `MacDTests/` covers, what it does not, and what "green" is worth.
 ## The target exists
 
 `MacDTests` is a real unit-test target in `project.yml:36-47`, wired into the
-`MacD` scheme as a test target (`project.yml:33-35`). `PROGRESS.md:112` still says
-"no Xcode test target yet; verification harnesses live outside the repo" — that
-is **out of date**; see `known-issues.md`.
+`MacD` scheme as a test target (`project.yml:33-35`). `PROGRESS.md` now says so
+too (refreshed 2026-11-12).
 
 One file, `MacDTests/MacDTests.swift`, 131 lines, 10 test methods
 (`grep -c 'func test' MacDTests/MacDTests.swift` → 10 on 2026-11-11).
@@ -54,8 +53,7 @@ It does **not** prove:
 
 - no UI regressions — there are no UI or snapshot tests;
 - no warnings. Warnings are printed (`Scripts/build.sh:133`) but never fail the
-  build. `PROGRESS.md:91` claims "no Swift warnings" as a one-off observation on
-  2026-11-07, not an enforced property.
+  build. A green run is not a warning-free run.
 - anything about the vault contract beyond the six unit tests above — the
   watcher, scanner, iCloud skipping and live preview have no tests.
 
@@ -84,8 +82,9 @@ Scripts/check.sh                   # does not exist in this repo
 
 ## Recorded results
 
+- 2026-11-12: `Scripts/build.sh --no-install` → 10 tests passed, Release build
+  for arm64 + x86_64, ad hoc signature verified. No local identity on this Mac.
 - 2026-11-07: Debug build succeeds with no Swift warnings; settings harness,
   tag indexing (2,000 notes, 13 tags, ~15 ms) and wikilink tests pass —
-  `PROGRESS.md:89-98`.
-- The 9-test count above is from reading the file, not from a run; a run prints
-  the real count via `Scripts/build.sh:111-113`.
+  `PROGRESS.md:123-136`. The first two were external harnesses, not repo tests.
+- The 10-test count matches the run above; `Scripts/build.sh:111-113` prints it.
