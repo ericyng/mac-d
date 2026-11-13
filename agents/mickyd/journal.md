@@ -22,3 +22,25 @@ Scaffolded 2026-11-11 (phase 0). No runs yet.
 - wrote: `knowledge/{architecture,vault-contract,build-and-sign,testing,decisions,known-issues}.md`,
   `knowledge/README.md`, charter traps and prohibitions, `inbox.md` (one
   `--no-sign` proposal, one open question).
+
+## 2026-11-12 live
+- did: walked `git log -1 --format=%H -- PROGRESS.md` (`5d669a4`, 2026-11-07)
+  through `HEAD` (27 commits, 20 of them source), confirmed each new claim in
+  source, and rewrote `PROGRESS.md` in its existing voice: live preview,
+  `NSTextView` find bar/line numbers/highlighting/focus mode, note tabs, Trash +
+  undo, body search and sort/recents, folder context menus, iCloud badges and
+  download, embeds/callouts, per-vault settings and export/import. Removed the
+  fixed limitation lines and narrowed the partly-fixed ones. Ran
+  `Scripts/build.sh --no-install` → 10 tests passed, Release built for arm64 +
+  x86_64, ad hoc signature verified; `git status --short` stayed empty and
+  `xcodegen` reported the project up to date.
+- found: the "24 commits behind" figure was the 2026-11-11 count from `4662491`;
+  measured from the last touch (`5d669a4`) it is 27 commits, 20 of them source.
+  Real limitations remain in narrower form: body search only covers loaded notes
+  (`NoteListView.swift:24-27`), per-vault overrides cover three settings only
+  (`SettingsView.swift:100-126`), image embeds stay relative
+  (`WikilinkMarkdown.swift:88-97`), and the vault is still a singleton
+  (`VaultStore.swift:8`). Live preview still needs a visual check.
+- wrote: `PROGRESS.md`; corrected `knowledge/{known-issues,testing,vault-contract,architecture,build-and-sign}.md`
+  and `knowledge/README.md` so citations point at the new PROGRESS line numbers;
+  `known-issues.md` drops the stale-PROGRESS entry now that it is fixed.
