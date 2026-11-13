@@ -22,4 +22,4 @@ proposals a day and 6 waiting at once.
   unlocking `macd-signing.keychain-db`. Add `--no-sign` (skip
   `Scripts/build.sh:141-169`) so an agent verification run is signature-free by
   construction rather than by which files happen to exist.
-- Status: waiting
+- Status: awaiting Eric — branch `agents/mickyd-2026-11-12`, commit `2c5ff17`

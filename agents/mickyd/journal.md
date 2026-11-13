@@ -44,3 +44,29 @@ Scaffolded 2026-11-11 (phase 0). No runs yet.
 - wrote: `PROGRESS.md`; corrected `knowledge/{known-issues,testing,vault-contract,architecture,build-and-sign}.md`
   and `knowledge/README.md` so citations point at the new PROGRESS line numbers;
   `known-issues.md` drops the stale-PROGRESS entry now that it is fixed.
+
+## 2026-11-12 live
+- did: T3 for the approved `--no-sign` proposal. Worktree
+  `~/OpenCode/.agents/mickyd-2026-11-12`, branch `agents/mickyd-2026-11-12` from
+  `51412b5`. In `Scripts/build.sh`: `SIGN=1` default, `--no-sign` in the usage
+  block and parser, a guard refusing `--no-sign` with install, the build given
+  `CODE_SIGNING_ALLOWED=NO`, the signing step reported as
+  `signing skipped (--no-sign)`, the verify step asserting `Contents/_CodeSignature`
+  is absent, and the signature line reporting `unsigned (linker adhoc only)`.
+  One README example plus a sentence. Gate in the worktree:
+  `Scripts/build.sh --no-install --no-sign` → 10 tests passed, Release built
+  (x86_64 + arm64), `codesign --verify` fails *code object is not signed at all*;
+  the same gate without the flag (`--no-install`) → ad hoc re-sign, verify
+  passes, no keychain touched (`ls -l` on both identity files: absent).
+  `project.pbxproj` stayed clean. Commit `2c5ff17` on the branch; not merged.
+- found: `codesign -dv` does **not** fail on an unsigned bundle. The arm64 linker
+  stamps a minimal ad hoc stub (`flags=0x20002(adhoc,linker-signed)`,
+  `Sealed Resources=none`, `Info.plist=not bound`), so the proposed proof — a
+  failing `codesign -dv` — never happens; the real test is the absent seal
+  (`Contents/_CodeSignature`, `codesign --verify`). Also: Xcode ad hoc signs the
+  product during `xcodebuild build`, so skipping the signing step alone would
+  have left a signed bundle and made the flag a no-op; `CODE_SIGNING_ALLOWED=NO`
+  is what makes it signature-free. `decisions.md` needs a follow-up entry when
+  the branch merges, qualifying the 2026-11-11 "the gate may sign" decision.
+- wrote: `knowledge/build-and-sign.md` (flag row, branch state, "What unsigned
+  means on arm64"), charter trap, `inbox.md` proposal status.
