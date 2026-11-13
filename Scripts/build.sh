@@ -131,6 +131,15 @@ fi
 
 # ---------------------------------------------------------------------------
 step "Building ($CONFIG)"
+BUILT_APP="$DERIVED/Build/Products/$CONFIG/$APP_NAME.app"
+if [[ $SIGN -eq 0 && -e "$BUILT_APP" ]]; then
+    # An incremental build reuses the product of an earlier signed run, seal and
+    # embedded signature included, and xcodebuild with signing disabled will not
+    # touch either. Rebuild the app from scratch so "unsigned" describes this
+    # invocation rather than whatever happened to be lying in $DERIVED.
+    rm -rf "$BUILT_APP"
+    info "discarded the previous build (it may carry a signature)"
+fi
 BUILD_LOG="$(mktemp -t macd-build)"
 if ! xcodebuild \
     -project MacD.xcodeproj \
@@ -146,7 +155,6 @@ fi
 grep -E "warning: " "$BUILD_LOG" | grep -v appintentsmetadataprocessor | head -5 || true
 rm -f "$BUILD_LOG"
 
-BUILT_APP="$DERIVED/Build/Products/$CONFIG/$APP_NAME.app"
 [[ -d "$BUILT_APP" ]] || fail "expected app not found at $BUILT_APP"
 info "built $BUILT_APP"
 
