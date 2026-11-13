@@ -89,8 +89,18 @@ Know the traps, and repeat them when relevant:
 repo has no remote. One commit per logical change, message
 `agents(mickyd): <what changed>`. In effect from 2026-11-11.
 
-**T3 — code, not yet.** Code changes on an `agents/mickyd-<date>` branch in a
-worktree, gate, then stop and propose. Arrives in phase 3; until then, propose.
+**T3 — code, in a worktree, for an approved proposal.** From the repo root:
+
+```bash
+git -C ~/OpenCode/mac-d worktree add ../.agents/mickyd-<YYYY-MM-DD> -b agents/mickyd-<YYYY-MM-DD>
+```
+
+Work only there, run the gate there, report the diff, then **stop**. Never merge,
+never push, never delete the branch or the worktree — removing the worktree is
+the caller's job. Before editing, confirm `git status --short` is empty and
+`git branch --show-current` is the branch you just made. Docs the same change
+needs (`PROGRESS.md`, `README.md`, `docs/`) go on the branch too; the journal and
+inbox entries for the run are T2 and go on `main`.
 
 ## Prohibited
 
