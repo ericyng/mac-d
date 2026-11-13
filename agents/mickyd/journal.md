@@ -70,3 +70,27 @@ Scaffolded 2026-11-11 (phase 0). No runs yet.
   the branch merges, qualifying the 2026-11-11 "the gate may sign" decision.
 - wrote: `knowledge/build-and-sign.md` (flag row, branch state, "What unsigned
   means on arm64"), charter trap, `inbox.md` proposal status.
+
+## 2026-11-12 live
+- did: follow-up on branch `agents/mickyd-2026-11-12` after Eric's independent
+  run failed. Cause: the `--no-sign` assertion tripped on
+  `Contents/_CodeSignature/CodeResources` dated 16:58 from the earlier signed
+  run — xcodebuild reused the incremental product and, with signing disabled,
+  never removed the stale seal. Fixed at the cause rather than deleting the seal:
+  with `SIGN=0` the script now removes the existing `$BUILT_APP` before building
+  and reports `discarded the previous build (it may carry a signature)`, so the
+  app is genuinely rebuilt by an unsigned invocation (a stale seal would also
+  leave a certificate-signed executable behind on a machine with an identity).
+  The assertion stays strict: `Contents/_CodeSignature` must be absent, never a
+  warning. Commit `f4f565e` on the branch, not merged. Four-run proof in one
+  tree: signed → `--no-sign` (seal absent, `codesign --verify` fails *code
+  object is not signed at all*) → `--no-sign` again (exit 0, idempotent) →
+  signed (`codesign --verify` exit 0).
+- found: `--no-sign` must not trust `$DERIVED`. xcodebuild treats the existing
+  .app as up to date, and a disabled-signing build leaves whatever seal and
+  embedded signature were already there — so the first report's green run was an
+  artefact of run order (that tree's `--no-sign` run happened before the ad hoc
+  one). `knowledge/build-and-sign.md` says only that the flag "asserts the
+  bundle was never sealed"; it needs the rebuild-from-scratch and idempotence
+  detail on the next main run (this follow-up was scoped to journal and inbox).
+- wrote: this entry and the `inbox.md` proposal status; branch commit `f4f565e`.
