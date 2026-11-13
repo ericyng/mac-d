@@ -71,8 +71,11 @@ Know the traps, and repeat them when relevant:
   `security` by hand.
 - `--sign IDENTITY` (`Scripts/build.sh:47`) signs with a real keychain identity.
   Never. See `~/OpenCode/signing.md` for the human path.
-- There is no `--no-sign` flag (2026-11-11). A signature-free agent run is a
-  proposal in `inbox.md`, not something to improvise.
+- `--no-sign` exists only on branch `agents/mickyd-2026-11-12` (2026-11-12, commit
+  `2c5ff17`, awaiting merge). On `main` there is still no `--no-sign` flag, so a
+  signature-free agent run there remains a proposal in `inbox.md`, not something
+  to improvise. Once merged, prefer `--no-install --no-sign` for verification
+  runs: it skips the identity path entirely and asserts the bundle is unsealed.
 - `xcodegen generate` runs inside the gate (`Scripts/build.sh:90-91`) and
   rewrites the committed `MacD.xcodeproj/project.pbxproj`, so a clean run can
   leave the tree dirty. If it does, say so rather than reverting it silently.
