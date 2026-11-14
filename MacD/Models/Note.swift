@@ -109,12 +109,32 @@ final class Note: ObservableObject, Identifiable, Hashable {
         if body.hasPrefix("\n") { body = String(body.dropFirst()) }
 
         var entries: [FrontmatterEntry] = []
-        for line in fmLines {
+        var k = 0
+        while k < fmLines.count {
+            let line = fmLines[k]
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.isEmpty { continue }
+            if trimmed.isEmpty { k += 1; continue }
             if let colon = trimmed.firstIndex(of: ":") {
                 let key = String(trimmed[..<colon]).trimmingCharacters(in: .whitespaces)
                 var value = String(trimmed[trimmed.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
+                if !key.isEmpty && value.isEmpty {
+                    // Collect an indented block value (YAML list/map) that spans
+                    // the following lines, so multi-line properties such as
+                    // `reminders:` survive a round trip.
+                    var block: [String] = []
+                    var j = k + 1
+                    while j < fmLines.count {
+                        let next = fmLines[j]
+                        if next.trimmingCharacters(in: .whitespaces).isEmpty { j += 1; continue }
+                        if !next.hasPrefix(" ") && !next.hasPrefix("\t") { break }
+                        block.append(next)
+                        j += 1
+                    }
+                    if !block.isEmpty {
+                        value = block.joined(separator: "\n")
+                        k = j - 1
+                    }
+                }
                 if value.hasPrefix("\"") && value.hasSuffix("\"") && value.count >= 2 {
                     value = String(value.dropFirst().dropLast())
                 }
@@ -122,6 +142,7 @@ final class Note: ObservableObject, Identifiable, Hashable {
                     entries.append(FrontmatterEntry(key: key, value: value))
                 }
             }
+            k += 1
         }
         return (entries, body)
     }

@@ -147,6 +147,12 @@ final class AppSettings: ObservableObject {
         static let showFolderInList = "settings.showFolderInList"
         static let compactRows = "settings.compactRows"
         static let vaultOverrides = "settings.vaultOverrides"
+
+        static let remindersFile = "settings.remindersFile"
+        static let remindersNewFolder = "settings.remindersNewFolder"
+        static let remindersShowCompleted = "settings.remindersShowCompleted"
+        static let remindersKeepOnTop = "settings.remindersKeepOnTop"
+        static let remindersNotifications = "settings.remindersNotifications"
     }
 
     private let defaults: UserDefaults
@@ -239,6 +245,28 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(compactRows, forKey: Keys.compactRows) }
     }
 
+    // MARK: Reminders
+
+    @Published var remindersFile: String {
+        didSet { defaults.set(remindersFile, forKey: Keys.remindersFile) }
+    }
+
+    @Published var remindersNewFolder: String {
+        didSet { defaults.set(remindersNewFolder, forKey: Keys.remindersNewFolder) }
+    }
+
+    @Published var remindersShowCompleted: Bool {
+        didSet { defaults.set(remindersShowCompleted, forKey: Keys.remindersShowCompleted) }
+    }
+
+    @Published var remindersKeepOnTop: Bool {
+        didSet { defaults.set(remindersKeepOnTop, forKey: Keys.remindersKeepOnTop) }
+    }
+
+    @Published var remindersNotifications: Bool {
+        didSet { defaults.set(remindersNotifications, forKey: Keys.remindersNotifications) }
+    }
+
     /// Accent to apply with `.tint`, falling back to the system accent.
     var tint: Color { accent.color ?? .accentColor }
 
@@ -285,6 +313,12 @@ final class AppSettings: ObservableObject {
         _showFolderInList = Published(initialValue: bool(Keys.showFolderInList, true))
         _compactRows = Published(initialValue: bool(Keys.compactRows, false))
 
+        _remindersFile = Published(initialValue: string(Keys.remindersFile, "Reminders.md"))
+        _remindersNewFolder = Published(initialValue: string(Keys.remindersNewFolder, ""))
+        _remindersShowCompleted = Published(initialValue: bool(Keys.remindersShowCompleted, false))
+        _remindersKeepOnTop = Published(initialValue: bool(Keys.remindersKeepOnTop, false))
+        _remindersNotifications = Published(initialValue: bool(Keys.remindersNotifications, false))
+
         applyAppearance()
     }
 
@@ -315,6 +349,11 @@ final class AppSettings: ObservableObject {
         showTagsSection = true
         showFolderInList = true
         compactRows = false
+        remindersFile = "Reminders.md"
+        remindersNewFolder = ""
+        remindersShowCompleted = false
+        remindersKeepOnTop = false
+        remindersNotifications = false
     }
 
     // MARK: - Export / Import
@@ -424,5 +463,13 @@ final class AppSettings: ObservableObject {
 
     func effectiveConfirmBeforeDelete(for vault: URL?) -> Bool {
         (vaultOverride(for: vault, key: Keys.confirmBeforeDelete) as? Bool) ?? confirmBeforeDelete
+    }
+
+    func effectiveRemindersFile(for vault: URL?) -> String {
+        (vaultOverride(for: vault, key: Keys.remindersFile) as? String) ?? remindersFile
+    }
+
+    func effectiveRemindersNewFolder(for vault: URL?) -> String {
+        (vaultOverride(for: vault, key: Keys.remindersNewFolder) as? String) ?? remindersNewFolder
     }
 }

@@ -97,6 +97,24 @@ private struct GeneralSettingsView: View {
                 Toggle("Compact rows", isOn: $settings.compactRows)
             }
 
+            Section("Reminders") {
+                LabeledContent("Reminders file") {
+                    HStack(spacing: 6) {
+                        TextField("Reminders.md", text: $settings.remindersFile)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 220)
+                    }
+                }
+                Text("Vault-relative path to the md file that stores reminders. Per-vault override below.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Toggle("Show completed reminders", isOn: $settings.remindersShowCompleted)
+                Toggle("Keep reminders window on top", isOn: $settings.remindersKeepOnTop)
+                Toggle("Enable notifications (v2)", isOn: $settings.remindersNotifications)
+                    .disabled(true)
+            }
+
             Section("Per-vault overrides") {
                 if let vaultURL = store.vaultURL {
                     Text(vaultURL.lastPathComponent)
@@ -114,6 +132,22 @@ private struct GeneralSettingsView: View {
                         TextField("Vault root", text: Binding(
                             get: { settings.vaultOverride(for: vaultURL, key: "settings.newNoteFolder") as? String ?? settings.newNoteFolder },
                             set: { settings.setVaultOverride(for: vaultURL, key: "settings.newNoteFolder", value: $0) }
+                        ))
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 220)
+                    }
+                    LabeledContent("Override reminders file") {
+                        TextField("Reminders.md", text: Binding(
+                            get: { settings.vaultOverride(for: vaultURL, key: "settings.remindersFile") as? String ?? settings.remindersFile },
+                            set: { settings.setVaultOverride(for: vaultURL, key: "settings.remindersFile", value: $0) }
+                        ))
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 220)
+                    }
+                    LabeledContent("Override reminders new folder") {
+                        TextField("Vault root", text: Binding(
+                            get: { settings.vaultOverride(for: vaultURL, key: "settings.remindersNewFolder") as? String ?? settings.remindersNewFolder },
+                            set: { settings.setVaultOverride(for: vaultURL, key: "settings.remindersNewFolder", value: $0) }
                         ))
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 220)

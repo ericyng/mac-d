@@ -115,7 +115,7 @@ if [[ $RUN_TESTS -eq 1 ]]; then
         -project MacD.xcodeproj \
         -scheme "$APP_NAME" \
         -configuration Debug \
-        -destination 'platform=macOS' \
+        -destination 'platform=macOS,name=My Mac' \
         -derivedDataPath "$DERIVED" \
         test >"$TEST_LOG" 2>&1; then
         tail -40 "$TEST_LOG"
@@ -145,7 +145,7 @@ if ! xcodebuild \
     -project MacD.xcodeproj \
     -scheme "$APP_NAME" \
     -configuration "$CONFIG" \
-    -destination 'platform=macOS' \
+    -destination 'platform=macOS,name=My Mac' \
     -derivedDataPath "$DERIVED" \
     ${SIGN_ARGS[@]+"${SIGN_ARGS[@]}"} \
     build >"$BUILD_LOG" 2>&1; then

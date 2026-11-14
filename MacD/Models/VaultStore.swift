@@ -302,6 +302,94 @@ final class VaultStore: ObservableObject {
         noteIndex[url]
     }
 
+    // MARK: - Reminders
+
+    /// Resolves the configured reminders file to a note (creating it on disk if
+    /// missing). Returns nil if no vault is open.
+    @discardableResult
+    func ensureRemindersNote() -> Note? {
+        guard let root = vaultRoot else { return nil }
+        let rel = AppSettings.shared.effectiveRemindersFile(for: vaultURL)
+        let url = root.appendingPathComponent(rel)
+        if let existing = noteIndex[url] { return existing }
+        if FileManager.default.fileExists(atPath: url.path) {
+            // register via scan is async; load on demand by triggering scan
+            loadNotes()
+            return noteIndex[url]
+        }
+        // create file with a starter front matter
+        suppressWatcherBriefly()
+        let dir = url.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let starter = "---\nreminders: []\n---\n\n# Reminders\n"
+        do {
+            try starter.write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+        let folder = (rel as NSString).deletingLastPathComponent
+        let note = Note(url: url, folder: folder == "." ? "" : folder)
+        note.frontmatter = Note.parse(starter).frontmatter
+        note.body = Note.parse(starter).body
+        note.isLoaded = true
+        note.modifiedAt = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        register(note)
+        return note
+    }
+
+    func remindersNote() -> Note? {
+        guard let root = vaultRoot else { return nil }
+        let rel = AppSettings.shared.effectiveRemindersFile(for: vaultURL)
+        return noteIndex[root.appendingPathComponent(rel)]
+    }
+
+    /// Reads the reminders list from the configured file.
+    func loadReminders() -> [Reminder] {
+        guard let note = remindersNote() ?? ensureRemindersNote() else { return [] }
+        if !note.isLoaded { loadContent(note) }
+        // loadContent is async; if not loaded yet, parse from disk synchronously
+        let text: String
+        if note.isLoaded {
+            text = note.content
+        } else {
+            text = (try? String(contentsOf: note.url, encoding: .utf8)) ?? ""
+        }
+        let parsed = Note.parse(text)
+        let entry = parsed.frontmatter.first { $0.key.lowercased() == "reminders" }
+        guard let block = entry?.value, !block.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return []
+        }
+        // block may be "[]" (empty inline)
+        let trimmed = block.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed == "[]" || trimmed == "null" { return [] }
+        return Reminder.parse(block)
+    }
+
+    /// Writes the reminders list back to the configured file.
+    func saveReminders(_ reminders: [Reminder]) {
+        guard let note = remindersNote() ?? ensureRemindersNote() else { return }
+        if !note.isLoaded {
+            // load synchronously
+            if let text = try? String(contentsOf: note.url, encoding: .utf8) {
+                let p = Note.parse(text)
+                note.frontmatter = p.frontmatter
+                note.body = p.body
+                note.isLoaded = true
+            }
+        }
+        // update or insert the reminders entry
+        var fm = note.frontmatter
+        let block = Reminder.serialize(reminders)
+        if let idx = fm.firstIndex(where: { $0.key.lowercased() == "reminders" }) {
+            fm[idx].value = block.isEmpty ? "[]" : block
+        } else {
+            fm.append(FrontmatterEntry(key: "reminders", value: block.isEmpty ? "[]" : block))
+        }
+        note.frontmatter = fm
+        save(note)
+    }
+
     // MARK: - Wikilinks
 
     /// Resolves an Obsidian `[[wikilink]]` target to a note. Supports titles,
