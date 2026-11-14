@@ -16,12 +16,23 @@ struct MacDApp: App {
             ContentView()
         }
         .defaultSize(width: 1100, height: 700)
+
+        WindowGroup("Reminders", id: "reminders") {
+            RemindersWindowView()
+        }
+        .defaultSize(width: 360, height: 520)
         .commands {
             CommandMenu("MacD") {
                 Button("Command Palette") {
                     NotificationCenter.default.post(name: .toggleCommandPalette, object: nil)
                 }
                 .keyboardShortcut("k", modifiers: .command)
+                Button("Show Reminders") {
+                    NSApplication.shared.activate(ignoringOtherApps: true)
+                    // open via environment not available here; post notification
+                    NotificationCenter.default.post(name: .showReminders, object: nil)
+                }
+                .keyboardShortcut("r", modifiers: [.command, .option])
                 Button("New Quick Note") {
                     Task { @MainActor in quickAddNote() }
                 }
@@ -33,8 +44,10 @@ struct MacDApp: App {
             SettingsView()
         }
 
-        MenuBarExtra("MacD", systemImage: "note.text") {
+        MenuBarExtra {
             MenuBarMenu()
+        } label: {
+            MenuBarLabel()
         }
     }
 }
@@ -45,6 +58,10 @@ private struct MenuBarMenu: View {
     var body: some View {
         Button("Show MacD") {
             showMainWindow(openWindow: openWindow)
+        }
+        Button("Show Reminders") {
+            NSApplication.shared.activate(ignoringOtherApps: true)
+            openWindow(id: "reminders")
         }
         Button("New Quick Note") {
             Task { @MainActor in quickAddNote() }
@@ -72,6 +89,30 @@ private func showMainWindow(openWindow: OpenWindowAction) {
     for window in NSApp.windows where !(window is NSPanel) {
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
+    }
+}
+
+struct MenuBarLabel: View {
+    @StateObject private var store = VaultStore.shared
+    @State private var dueCount: Int = 0
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Image(systemName: "note.text")
+            if dueCount > 0 {
+                Text("\(min(dueCount, 9))")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(2)
+                    .background(.red, in: Circle())
+                    .offset(x: 6, y: -6)
+            }
+        }
+        .onAppear { refresh() }
+        .onChange(of: store.notes) { _, _ in refresh() }
+    }
+    private func refresh() {
+        let reminders = store.loadReminders()
+        dueCount = reminders.filter { $0.isDue }.count
     }
 }
 

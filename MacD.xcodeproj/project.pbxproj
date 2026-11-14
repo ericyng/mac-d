@@ -16,11 +16,14 @@
 		4C958F69B323841D01369E48 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9215C8BDD217EF322FE18011 /* ContentView.swift */; };
 		6A0A33924E5A043CCD136FD9 /* EditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74DFF3125279589CD50D794C /* EditorView.swift */; };
 		6A5F4F79D2505D3B4FC83DA7 /* VaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DB635EE2DE959EB493BC9EE /* VaultStore.swift */; };
+		89E75FBB8028D8DD5C83BAAF /* ReminderScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 561691559D755067E1C32F1B /* ReminderScheduler.swift */; };
 		94B1D5EA2C150E492F3EBA66 /* WikilinkMarkdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42FBF5EC8DA775241DDC7B29 /* WikilinkMarkdown.swift */; };
+		A767234B20DBC35F8B9401DD /* Reminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34F68E72162830D853016DCD /* Reminder.swift */; };
 		AC8E343E067045EEED82DC66 /* Note.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF157CD1CAB0F20BD651975 /* Note.swift */; };
 		BD3419E20B00EDFC7E379BD1 /* CommandPaletteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2A3C816E21A9B54123E7E06 /* CommandPaletteView.swift */; };
 		C1048A18D63D5C81F204E0FC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CF4AF6807A45E9F58051B534 /* Assets.xcassets */; };
 		C63CB26C84094294288D77A3 /* MarkdownTextEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15D4DB60636F2F169E7AC9D1 /* MarkdownTextEditor.swift */; };
+		DF7BCD5F4E1A77DF57F6CE9C /* RemindersWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0FCD6E7290A335270CAB57 /* RemindersWindowView.swift */; };
 		E0116D21A6FED5D9111C3498 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 570672A7EB7B474F05D37C69 /* AppSettings.swift */; };
 		E4D172215A4D5C70EBA70D92 /* VaultScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = D17F11D6F49BFD48769406E7 /* VaultScanner.swift */; };
 		E802A82F80B8D0591D05B999 /* MacDApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE09FB8F03D6DA71E31D7964 /* MacDApp.swift */; };
@@ -39,11 +42,14 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		0C0FCD6E7290A335270CAB57 /* RemindersWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemindersWindowView.swift; sourceTree = "<group>"; };
 		15D4DB60636F2F169E7AC9D1 /* MarkdownTextEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownTextEditor.swift; sourceTree = "<group>"; };
 		24C8E206601624C8E049D995 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		2AA8F97C42E2C2AE427080F7 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
+		34F68E72162830D853016DCD /* Reminder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reminder.swift; sourceTree = "<group>"; };
 		42FBF5EC8DA775241DDC7B29 /* WikilinkMarkdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WikilinkMarkdown.swift; sourceTree = "<group>"; };
 		4DB635EE2DE959EB493BC9EE /* VaultStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultStore.swift; sourceTree = "<group>"; };
+		561691559D755067E1C32F1B /* ReminderScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderScheduler.swift; sourceTree = "<group>"; };
 		570672A7EB7B474F05D37C69 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		5A749601A7D6153FBA36F4DF /* MacD.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MacD.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		716B615B8B6C9E79B8427650 /* MacD.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MacD.entitlements; sourceTree = "<group>"; };
@@ -87,6 +93,7 @@
 			children = (
 				570672A7EB7B474F05D37C69 /* AppSettings.swift */,
 				AAF157CD1CAB0F20BD651975 /* Note.swift */,
+				34F68E72162830D853016DCD /* Reminder.swift */,
 				4DB635EE2DE959EB493BC9EE /* VaultStore.swift */,
 			);
 			path = Models;
@@ -113,6 +120,7 @@
 		76CEFBDCCF0986B6B062A5EB /* Utilities */ = {
 			isa = PBXGroup;
 			children = (
+				561691559D755067E1C32F1B /* ReminderScheduler.swift */,
 				D17F11D6F49BFD48769406E7 /* VaultScanner.swift */,
 				E69C3E298BB1E1DD67E374CB /* VaultTagIndexer.swift */,
 				EC8304222D4257E00B14BBD4 /* VaultWatcher.swift */,
@@ -142,6 +150,7 @@
 				74DFF3125279589CD50D794C /* EditorView.swift */,
 				15D4DB60636F2F169E7AC9D1 /* MarkdownTextEditor.swift */,
 				B0E36C593F25A01DFE00F6D2 /* NoteListView.swift */,
+				0C0FCD6E7290A335270CAB57 /* RemindersWindowView.swift */,
 				24C8E206601624C8E049D995 /* SettingsView.swift */,
 				2AA8F97C42E2C2AE427080F7 /* SidebarView.swift */,
 				83E6CD2AFEAC15E784D77144 /* WelcomeView.swift */,
@@ -256,6 +265,9 @@
 				C63CB26C84094294288D77A3 /* MarkdownTextEditor.swift in Sources */,
 				AC8E343E067045EEED82DC66 /* Note.swift in Sources */,
 				0771F5405F1879E976CD6A05 /* NoteListView.swift in Sources */,
+				A767234B20DBC35F8B9401DD /* Reminder.swift in Sources */,
+				89E75FBB8028D8DD5C83BAAF /* ReminderScheduler.swift in Sources */,
+				DF7BCD5F4E1A77DF57F6CE9C /* RemindersWindowView.swift in Sources */,
 				FDC9E08F8776D3CCED0F6F8D /* SettingsView.swift in Sources */,
 				01D6D1D7D174275B51D9B9D6 /* SidebarView.swift in Sources */,
 				E4D172215A4D5C70EBA70D92 /* VaultScanner.swift in Sources */,

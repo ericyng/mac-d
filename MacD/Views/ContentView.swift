@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @StateObject private var store = VaultStore.shared
     @StateObject private var settings = AppSettings.shared
+    @Environment(\.openWindow) private var openWindow
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @State private var showCommandPalette = false
     @State private var focusMode = false
@@ -70,6 +71,9 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .toggleCommandPalette)) { _ in
             showCommandPalette = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .showReminders)) { _ in
+            openWindow(id: "reminders")
         }
         .onChange(of: focusMode) { _, enabled in
             columnVisibility = enabled ? .detailOnly : .all
@@ -150,4 +154,5 @@ struct ContentView: View {
 
 extension Notification.Name {
     static let toggleCommandPalette = Notification.Name("toggleCommandPalette")
+    static let showReminders = Notification.Name("showReminders")
 }
