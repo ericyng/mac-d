@@ -111,8 +111,17 @@ private struct GeneralSettingsView: View {
 
                 Toggle("Show completed reminders", isOn: $settings.remindersShowCompleted)
                 Toggle("Keep reminders window on top", isOn: $settings.remindersKeepOnTop)
-                Toggle("Enable notifications (v2)", isOn: $settings.remindersNotifications)
-                    .disabled(true)
+                Toggle("Enable notifications", isOn: $settings.remindersNotifications)
+                LabeledContent("Quiet hours start") {
+                    Stepper(value: $settings.remindersQuietStart, in: 0...23) {
+                        Text("\\(settings.remindersQuietStart):00")
+                    }
+                }
+                LabeledContent("Quiet hours end") {
+                    Stepper(value: $settings.remindersQuietEnd, in: 0...23) {
+                        Text("\\(settings.remindersQuietEnd):00")
+                    }
+                }
             }
 
             Section("Per-vault overrides") {

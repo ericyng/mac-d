@@ -127,6 +127,10 @@ struct RemindersWindowView: View {
                         if !upcoming.isEmpty {
                             section(viewMode == .all ? "Upcoming" : "Later today / soon", items: upcoming)
                         }
+                        let archived = reminders.filter { $0.schedule == .none && $0.lastCompleted != nil }
+                        if viewMode == .all && !archived.isEmpty {
+                            section("Archive", items: archived)
+                        }
                         if due.isEmpty && upcoming.isEmpty {
                             Text(viewMode == .all ? "No reminders yet." : "Nothing due today. 🎉")
                                 .foregroundStyle(.secondary)
@@ -146,7 +150,7 @@ struct RemindersWindowView: View {
                 .font(.caption.bold())
                 .foregroundStyle(.secondary)
             ForEach(items) { r in
-                ReminderRowView(reminder: r, onDone: { done(r) }, onSnooze: { snooze(r) }, onOpen: { open(r) }, onToggle: { toggle(r) }, onRename: { newTitle in rename(r, to: newTitle) }, onPin: { pin(r) }, onCompletePrevious: { completePrevious(r) })
+                ReminderRowView(reminder: r, onDone: { done(r) }, onSnooze: { snooze(r) }, onOpen: { open(r) }, onToggle: { toggle(r) }, onRename: { newTitle in rename(r, to: newTitle) }, onPin: { pin(r) }, onCompletePrevious: { completePrevious(r) }, onSkip: { skip(r) })
             }
         }
     }
@@ -204,6 +208,13 @@ struct RemindersWindowView: View {
         persist()
     }
 
+    private func skip(_ r: Reminder) {
+        guard let idx = reminders.firstIndex(where: { $0.id == r.id }) else { return }
+        snapshot()
+        reminders[idx].skip()
+        persist()
+    }
+
     private func completePrevious(_ r: Reminder) {
         guard let idx = reminders.firstIndex(where: { $0.id == r.id }) else { return }
         snapshot()
@@ -253,6 +264,7 @@ struct ReminderRowView: View {
     let onRename: (String) -> Void
     let onPin: () -> Void
     let onCompletePrevious: () -> Void
+    let onSkip: () -> Void
 
     @State private var isEditing: Bool = false
     @State private var editingTitle: String = ""
@@ -308,6 +320,7 @@ struct ReminderRowView: View {
                 Menu {
                     Button(reminder.pinned ? "Unpin" : "Pin", action: onPin)
                     Button("Snooze 1 hour", action: onSnooze)
+                    Button("Skip this occurrence", action: onSkip)
                     Button("Complete for previous occurrence", action: onCompletePrevious)
                     Button("Open note", action: onOpen)
                 } label: {
