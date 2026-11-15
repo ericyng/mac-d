@@ -15,7 +15,7 @@ preferences.
   a dev run cannot silently become the saved vault —
   `VaultStore.swift:69-70`, `README.md:94-103`.
 - The root is canonicalized with `realpath(3)`; note URLs must be built from the
-  canonical root (`VaultStore.swift:54-56`, `PROGRESS.md:234-235`).
+  canonical root (`VaultStore.swift:54-56`, `PROGRESS.md:235-236`).
 
 ## Files MacD owns
 

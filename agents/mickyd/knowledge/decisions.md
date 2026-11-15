@@ -62,3 +62,27 @@ notes.
 
 Rules out: `git push`, `git remote add`, and any "publish for backup" proposal.
 If a remote is ever wanted, Eric adds it and the charter changes.
+
+## 2026-11-14 — `--no-sign` is merged, so agent verification runs use it
+
+Qualifies the 2026-11-11 entry "the gate may sign, but nothing may create an
+identity". Its last line ruled out adding a home-made `--no-sign`; that flag is
+now committed code on `main` (`def6bb6`, 2026-11-12, `Scripts/build.sh:48`), and
+the proposal in `inbox.md` is closed as merged.
+
+Why: `--no-install` alone still signs, and on a machine that holds the local
+identity that means unlocking a keychain for a run whose only question is "does
+it still build and test". `--no-sign` skips the step (`Scripts/build.sh:163-164`),
+keeps Xcode from ad hoc signing in its place (`:75-78`), and asserts the seal is
+absent (`:196-202`), so the property is enforced rather than hoped for.
+
+Rules out: writing a local flag or patching the script to dodge signing (now
+unnecessary), and reading a `codesign --verify` failure under `--no-sign` as a
+gate failure — it is the expected result. Unchanged: creating, importing or
+replacing an identity, `--sign`, and running `security` by hand stay prohibited,
+and the gate's own signing step is still allowed when the run is about the
+signed product.
+
+Citations in older entries above point at `Scripts/build.sh` as it was on
+2026-11-11; the script has been renumbered since (the current numbers are in
+`build-and-sign.md`). Those entries are history and are not rewritten.
