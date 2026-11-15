@@ -153,6 +153,8 @@ final class AppSettings: ObservableObject {
         static let remindersShowCompleted = "settings.remindersShowCompleted"
         static let remindersKeepOnTop = "settings.remindersKeepOnTop"
         static let remindersNotifications = "settings.remindersNotifications"
+        static let remindersQuietStart = "settings.remindersQuietStart"
+        static let remindersQuietEnd = "settings.remindersQuietEnd"
     }
 
     private let defaults: UserDefaults
@@ -267,6 +269,14 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(remindersNotifications, forKey: Keys.remindersNotifications) }
     }
 
+    @Published var remindersQuietStart: Int {
+        didSet { defaults.set(remindersQuietStart, forKey: Keys.remindersQuietStart) }
+    }
+
+    @Published var remindersQuietEnd: Int {
+        didSet { defaults.set(remindersQuietEnd, forKey: Keys.remindersQuietEnd) }
+    }
+
     /// Accent to apply with `.tint`, falling back to the system accent.
     var tint: Color { accent.color ?? .accentColor }
 
@@ -318,6 +328,8 @@ final class AppSettings: ObservableObject {
         _remindersShowCompleted = Published(initialValue: bool(Keys.remindersShowCompleted, false))
         _remindersKeepOnTop = Published(initialValue: bool(Keys.remindersKeepOnTop, false))
         _remindersNotifications = Published(initialValue: bool(Keys.remindersNotifications, false))
+        _remindersQuietStart = Published(initialValue: (defaults.object(forKey: Keys.remindersQuietStart) as? Int) ?? 22)
+        _remindersQuietEnd = Published(initialValue: (defaults.object(forKey: Keys.remindersQuietEnd) as? Int) ?? 8)
 
         applyAppearance()
     }
@@ -354,6 +366,8 @@ final class AppSettings: ObservableObject {
         remindersShowCompleted = false
         remindersKeepOnTop = false
         remindersNotifications = false
+        remindersQuietStart = 22
+        remindersQuietEnd = 8
     }
 
     // MARK: - Export / Import

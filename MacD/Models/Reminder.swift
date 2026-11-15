@@ -531,6 +531,12 @@ struct Reminder: Identifiable, Equatable {
         snoozeUntil = nil
     }
 
+    mutating func skip() {
+        lastCompleted = Date()
+        streak = 0
+        snoozeUntil = nil
+    }
+
     mutating func snooze(until: Date) {
         snoozeUntil = until
     }
