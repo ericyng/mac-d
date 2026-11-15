@@ -211,6 +211,7 @@ cd mac-d
 Scripts/build.sh --debug --no-install   # tests + Debug build, no install, no launch
 Scripts/build.sh                        # tests, Release, sign, install to /Applications, launch
 Scripts/build.sh --no-tests --no-install  # build + sign only
+Scripts/build.sh --no-install --no-sign # tests + Release, unsigned (verification runs only)
 ```
 
 `Scripts/build.sh` regenerates the project with `xcodegen`, runs the tests,
