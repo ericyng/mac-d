@@ -129,3 +129,22 @@ Scaffolded 2026-11-11 (phase 0). No runs yet.
   `inbox.md` (proposal merged, one new proposal, one new open question), and
   `PROGRESS.md` (the `--no-sign` command line, which shifted its own later
   citations by one).
+
+## 2026-11-23 live
+- did: caller-side T2 cleanup on `main`. Only `ce0683c` (2026-11-16, phase-4
+  charter promotion) had landed since the last entry. Ran the gate on the
+  current `main`: `Scripts/build.sh --no-install --no-sign` → exit 0, **10 tests
+  passed**, Release built, `signing skipped (--no-sign)`, `signature unsigned
+  (linker adhoc only)`, x86_64 arm64, install skipped. This is the gate the
+  2026-11-16 plan said nobody had run on `ab098b6` (v1.3), so that gap is now
+  closed. Widened the standing Reminders Mode proposal to cover v1.3 and carried
+  the documentation questions into `inbox.md`.
+- found: the 2026-11-14 entry recorded `main` at `a2af950`, but `ab098b6` (v1.3)
+  had merged six minutes before those commits — a correction belongs in a new
+  entry, not an edit of history. `docs/reminders-mode.md` is still untracked and
+  reads "Status: draft … Not implemented" while reminders and v1.3 have shipped;
+  `README.md:4` still says "Features (v0.2)" and `PROGRESS.md` still reads "Last
+  updated: 2026-11-12". None of that is an agent write without Eric's go-ahead.
+- wrote: `agents/mickyd/{journal,inbox}.md`. No `PROGRESS.md`, `README.md` or
+  `docs/` change: the documentation work remains the standing proposal, awaiting
+  Eric.
