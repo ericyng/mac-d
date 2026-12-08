@@ -11,6 +11,7 @@ struct EditorView: View {
     @State private var showProperties = true
     @State private var didApplyDefaults = false
     @State private var autoSaveTask: Task<Void, Never>?
+    @State private var autoSaveNoteURL: URL?
 
     private var editorMode: EditorMode { settings.editorMode }
 
@@ -157,7 +158,13 @@ struct EditorView: View {
 
     private func markDirty() {
         if !note.isDirty { note.isDirty = true }
-        autoSaveTask?.cancel()
+        // The view is reused when the selection changes, so a pending task may
+        // belong to the note we just left. Cancel it only for the same note:
+        // cancelling another note's save would lose its edits.
+        if autoSaveNoteURL == note.url {
+            autoSaveTask?.cancel()
+        }
+        autoSaveNoteURL = note.url
         guard settings.autoSaveEnabled else { return }
         let delay = UInt64(settings.autoSaveDelay * 1_000_000_000)
         autoSaveTask = Task { @MainActor in

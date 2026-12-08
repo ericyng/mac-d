@@ -41,6 +41,9 @@ final class VaultStore: ObservableObject {
     private var securityScopedURL: URL?
     private var scanTask: Task<Void, Never>?
     private var tagIndexTask: Task<Void, Never>?
+    /// Last queued write per note. Each write waits for the previous one, so two
+    /// quick saves cannot land on disk out of order.
+    private var saveChains: [URL: (token: UUID, task: Task<Void, Never>)] = [:]
     private var scanGeneration = 0
     /// Writes we make ourselves still produce FSEvents. Ignore those for a
     /// moment so autosave doesn't cause a full vault rescan every 1.5 s.
@@ -124,6 +127,9 @@ final class VaultStore: ObservableObject {
     func setVault(_ url: URL, persist: Bool = true) {
         if vaultURL != url {
             teardownVaultState()
+            // The old vault's security-scoped token must not block the new one:
+            // startAccess returns early while a token is held.
+            stopAccess()
         }
         vaultURL = url
         if persist { saveBookmark(url) }
@@ -313,9 +319,22 @@ final class VaultStore: ObservableObject {
         let url = root.appendingPathComponent(rel)
         if let existing = noteIndex[url] { return existing }
         if FileManager.default.fileExists(atPath: url.path) {
-            // register via scan is async; load on demand by triggering scan
-            loadNotes()
-            return noteIndex[url]
+            // The file exists but is not indexed yet (first launch, or a scan
+            // still running). Read it now: returning nil here would make the
+            // reminders list look empty and drop anything the user adds.
+            guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+                errorMessage = "Could not read \(url.lastPathComponent)"
+                return nil
+            }
+            let folder = (rel as NSString).deletingLastPathComponent
+            let note = Note(url: url, folder: folder == "." ? "" : folder)
+            let parsed = Note.parse(text)
+            note.frontmatter = parsed.frontmatter
+            note.body = parsed.body
+            note.isLoaded = true
+            note.modifiedAt = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            register(note, select: false)
+            return note
         }
         // create file with a starter front matter
         suppressWatcherBriefly()
@@ -523,7 +542,13 @@ final class VaultStore: ObservableObject {
         let url = note.url
         let content = note.content
         suppressWatcherBriefly()
-        Task { [weak self] in
+        // Chain this write after the note's previous one: detached writes finish
+        // in no guaranteed order, and an older write landing last would revert
+        // the file while the UI shows the newer text.
+        let previous = saveChains[url]?.task
+        let token = UUID()
+        let task = Task { [weak self] in
+            _ = await previous?.value
             let succeeded = await Task.detached(priority: .utility) { () -> Bool in
                 do {
                     try content.write(to: url, atomically: true, encoding: .utf8)
@@ -544,7 +569,9 @@ final class VaultStore: ObservableObject {
             } else {
                 self.errorMessage = "Could not save \(url.lastPathComponent)"
             }
+            if self.saveChains[url]?.token == token { self.saveChains[url] = nil }
         }
+        saveChains[url] = (token: token, task: task)
     }
 
     // MARK: - Mutations
@@ -629,7 +656,7 @@ final class VaultStore: ObservableObject {
     }
 
     /// Adds a newly created or discovered note to the in-memory indexes.
-    private func register(_ note: Note) {
+    private func register(_ note: Note, select: Bool = true) {
         noteIndex[note.url] = note
         notes.append(note)
         sortNotes()
@@ -638,7 +665,7 @@ final class VaultStore: ObservableObject {
             folders.sort()
         }
         rebuildTitleIndex()
-        selectedNoteID = note.url
+        if select { selectedNoteID = note.url }
         refreshDerived()
     }
 

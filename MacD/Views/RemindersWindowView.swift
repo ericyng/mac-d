@@ -174,7 +174,14 @@ struct RemindersWindowView: View {
         guard !text.isEmpty else { return }
         snapshot()
         var list = reminders
-        list.append(Reminder.fromNatural(text))
+        var reminder = Reminder.fromNatural(text)
+        // The id is a slug of the title, so adding the same title twice would
+        // create two rows with one identity: Done would hit the first, and the
+        // notification ids would overwrite each other.
+        if list.contains(where: { $0.id == reminder.id }) {
+            reminder.id += "-\(UUID().uuidString.prefix(8).lowercased())"
+        }
+        list.append(reminder)
         reminders = list
         quickAddText = ""
         persist()
@@ -354,7 +361,7 @@ struct CalendarView: View {
             .padding(.horizontal)
             let days = daysInMonth()
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 4) {
-                ForEach(["S","M","T","W","T","F","S"], id: \.self) { d in
+                ForEach(Array(["S","M","T","W","T","F","S"].enumerated()), id: \.offset) { _, d in
                     Text(d).font(.caption2.bold()).foregroundStyle(.secondary)
                 }
                 ForEach(days.indices, id: \.self) { i in
@@ -414,5 +421,12 @@ struct KeyHandler: NSViewRepresentable {
     }
     func updateNSView(_ nsView: NSView, context: Context) {}
     func makeCoordinator() -> Coordinator { Coordinator() }
-    class Coordinator { var monitor: Any? }
+    class Coordinator {
+        var monitor: Any?
+        deinit {
+            // The window can close while the app keeps running; leaving the
+            // monitor installed would swallow Cmd+Z everywhere, once per visit.
+            if let monitor { NSEvent.removeMonitor(monitor) }
+        }
+    }
 }

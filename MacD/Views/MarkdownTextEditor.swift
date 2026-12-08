@@ -85,7 +85,8 @@ struct MarkdownTextEditor: NSViewRepresentable {
             textView.string = text
             textView.selectedRanges = selected
             context.coordinator.isProgrammaticUpdate = false
-            context.coordinator.highlightNow()
+            // A whole new document: style all of it once, not just the visible part.
+            context.coordinator.highlightNow(full: true)
             scrollView.verticalRulerView?.needsDisplay = true
             let ms = Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)
             editorPerfLog.info("[perf][editor.update.replace] chars=\(text.count) total=\(ms)ms")
@@ -120,7 +121,8 @@ struct MarkdownTextEditor: NSViewRepresentable {
             if changed {
                 textView.font = font
                 textView.typingAttributes[.font] = font
-                highlightNow()
+                // A font change applies to every line, not just the visible ones.
+                highlightNow(full: true)
             }
             textView.textColor = .labelColor
             textView.backgroundColor = .textBackgroundColor
@@ -161,13 +163,36 @@ struct MarkdownTextEditor: NSViewRepresentable {
             }
         }
 
-        func highlightNow() {
+        func highlightNow(full: Bool = false) {
             highlightTask?.cancel()
             guard let textView else { return }
             let t0 = CFAbsoluteTimeGetCurrent()
-            MarkdownSyntaxHighlighter.apply(to: textView, style: parent.renderStyle, basePointSize: lastFontSize)
+            MarkdownSyntaxHighlighter.apply(
+                to: textView,
+                style: parent.renderStyle,
+                basePointSize: lastFontSize,
+                range: full ? nil : highlightRange(for: textView)
+            )
             let ms = Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)
             editorPerfLog.debug("[perf][highlight.now] chars=\(textView.string.count) \(ms)ms")
+        }
+
+        /// The part of the document worth restyling: the visible area plus a
+        /// margin, on line boundaries. nil means the whole text (source mode,
+        /// small notes, or a text view not in a window yet).
+        private func highlightRange(for textView: NSTextView) -> NSRange? {
+            guard parent.renderStyle == .livePreview,
+                  textView.window != nil,
+                  let layoutManager = textView.layoutManager,
+                  let container = textView.textContainer else { return nil }
+            let string = textView.string as NSString
+            guard string.length > 40_000 else { return nil }
+            let glyphRange = layoutManager.glyphRange(forBoundingRect: textView.visibleRect, in: container)
+            let visible = layoutManager.characterRange(forGlyphRange: glyphRange, actualGlyphRange: nil)
+            let margin = 4_000
+            let location = max(0, visible.location - margin)
+            let end = min(string.length, NSMaxRange(visible) + margin)
+            return string.lineRange(for: NSRange(location: location, length: end - location))
         }
 
         private func scheduleHighlight(delay: UInt64 = 180) {
@@ -176,7 +201,12 @@ struct MarkdownTextEditor: NSViewRepresentable {
                 try? await Task.sleep(for: .milliseconds(Int(delay)))
                 guard !Task.isCancelled, let self, let textView = self.textView else { return }
                 let t0 = CFAbsoluteTimeGetCurrent()
-                MarkdownSyntaxHighlighter.apply(to: textView, style: self.parent.renderStyle, basePointSize: self.lastFontSize)
+                MarkdownSyntaxHighlighter.apply(
+                    to: textView,
+                    style: self.parent.renderStyle,
+                    basePointSize: self.lastFontSize,
+                    range: self.highlightRange(for: textView)
+                )
                 let ms = Int((CFAbsoluteTimeGetCurrent() - t0) * 1000)
                 editorPerfLog.debug("[perf][highlight.debounced] chars=\(textView.string.count) \(ms)ms")
             }
@@ -314,9 +344,17 @@ enum MarkdownSyntaxHighlighter {
     private static let codeMarkerRE = try! NSRegularExpression(pattern: "`")
 
     @MainActor
-    static func apply(to textView: NSTextView, style: EditorRenderStyle = .source, basePointSize: CGFloat? = nil) {
+    static func apply(
+        to textView: NSTextView,
+        style: EditorRenderStyle = .source,
+        basePointSize: CGFloat? = nil,
+        range: NSRange? = nil
+    ) {
         guard let textStorage = textView.textStorage else { return }
         let full = NSRange(location: 0, length: textStorage.length)
+        // Style only `target`: the visible part on big documents, everything
+        // otherwise. Regex matches still return absolute ranges in the string.
+        let target = range.map { NSIntersectionRange($0, full) } ?? full
         let baseSize = basePointSize ?? (textView.font?.pointSize ?? NSFont.systemFontSize)
         let string = textStorage.string
 
@@ -337,7 +375,7 @@ enum MarkdownSyntaxHighlighter {
         let tagColor = NSColor.systemOrange
 
         textStorage.beginEditing()
-        textStorage.setAttributes([.font: baseFont, .foregroundColor: NSColor.labelColor], range: full)
+        textStorage.setAttributes([.font: baseFont, .foregroundColor: NSColor.labelColor], range: target)
 
         let selection = textView.selectedRange()
         let nsString = string as NSString
@@ -371,10 +409,10 @@ enum MarkdownSyntaxHighlighter {
 
         // Default paragraph style (clears list/quote styles from previous passes on unchanged text storage reuse patterns)
         let defaultPara = NSParagraphStyle.default
-        textStorage.addAttribute(.paragraphStyle, value: defaultPara, range: full)
+        textStorage.addAttribute(.paragraphStyle, value: defaultPara, range: target)
 
         // Block-level styling
-        for m in headingRE.matches(in: string, range: full) {
+        for m in headingRE.matches(in: string, range: target) {
             let hashesRange = m.range(at: 1)
             let level = max(1, min(6, hashesRange.length))
             if style == .livePreview {
@@ -404,7 +442,7 @@ enum MarkdownSyntaxHighlighter {
             }
         }
 
-        for m in blockquoteRE.matches(in: string, range: full) {
+        for m in blockquoteRE.matches(in: string, range: target) {
             textStorage.addAttribute(.foregroundColor, value: quoteColor, range: m.range)
             let para = NSMutableParagraphStyle()
             para.headIndent = 16
@@ -434,13 +472,13 @@ enum MarkdownSyntaxHighlighter {
             }
         }
 
-        for m in hrRE.matches(in: string, range: full) {
+        for m in hrRE.matches(in: string, range: target) {
             textStorage.addAttributes([.foregroundColor: dimColor, .strikethroughStyle: NSUnderlineStyle.single.rawValue], range: m.range)
         }
 
         // Collect task line ranges to avoid treating them as plain list bullets
         var taskLineRanges: [NSRange] = []
-        for m in taskRE.matches(in: string, range: full) {
+        for m in taskRE.matches(in: string, range: target) {
             taskLineRanges.append(m.range)
             if m.numberOfRanges > 2 {
                 let box = m.range(at: 2)
@@ -463,7 +501,7 @@ enum MarkdownSyntaxHighlighter {
         // Precompute list matches for grouping (so ordered items share numbering)
         struct ListItem { let match: NSTextCheckingResult; let marker: NSRange; let line: NSRange; let isOrdered: Bool; let indent: Int }
         var listItems: [ListItem] = []
-        for m in listRE.matches(in: string, range: full) {
+        for m in listRE.matches(in: string, range: target) {
             guard m.numberOfRanges > 1 else { continue }
             let marker = m.range(at: 1)
             let lineRange = nsString.lineRange(for: m.range)
@@ -531,14 +569,14 @@ enum MarkdownSyntaxHighlighter {
         }
 
         // Ensure task markers stay blue (they were skipped from listItems)
-        for m in taskRE.matches(in: string, range: full) {
+        for m in taskRE.matches(in: string, range: target) {
             if m.numberOfRanges > 1 {
                 textStorage.addAttribute(.foregroundColor, value: NSColor.systemBlue, range: m.range(at: 1))
             }
         }
 
         // Inline styling (line-aware: active line shows source, others render reading-like)
-        for m in codeRE.matches(in: string, range: full) {
+        for m in codeRE.matches(in: string, range: target) {
             let mono = NSFont.monospacedSystemFont(ofSize: baseSize, weight: .regular)
             var attrs: [NSAttributedString.Key: Any] = [.foregroundColor: codeColor, .font: mono]
             if style == .livePreview {
@@ -553,7 +591,7 @@ enum MarkdownSyntaxHighlighter {
             }
         }
 
-        for m in fenceRE.matches(in: string, range: full) {
+        for m in fenceRE.matches(in: string, range: target) {
             if isLineActive(m.range) {
                 textStorage.addAttributes([
                     .foregroundColor: dimColor,
@@ -568,7 +606,7 @@ enum MarkdownSyntaxHighlighter {
             }
         }
 
-        for m in wikilinkRE.matches(in: string, range: full) {
+        for m in wikilinkRE.matches(in: string, range: target) {
             textStorage.addAttribute(.foregroundColor, value: wikiColor, range: m.range)
             if style == .livePreview {
                 textStorage.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: m.range)
@@ -582,7 +620,7 @@ enum MarkdownSyntaxHighlighter {
             }
         }
 
-        for m in linkRE.matches(in: string, range: full) {
+        for m in linkRE.matches(in: string, range: target) {
             textStorage.addAttribute(.foregroundColor, value: linkColor, range: m.range)
             if style == .livePreview {
                 textStorage.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: m.range)
@@ -604,7 +642,7 @@ enum MarkdownSyntaxHighlighter {
             }
         }
 
-        for m in boldRE.matches(in: string, range: full) {
+        for m in boldRE.matches(in: string, range: target) {
             let boldFont = NSFontManager.shared.convert(baseFont, toHaveTrait: .boldFontMask)
             textStorage.addAttribute(.font, value: boldFont, range: m.range)
             if style == .livePreview && m.range.length >= 4 {
@@ -616,7 +654,7 @@ enum MarkdownSyntaxHighlighter {
             }
         }
 
-        for m in italicRE.matches(in: string, range: full) {
+        for m in italicRE.matches(in: string, range: target) {
             let italicFont = NSFontManager.shared.convert(baseFont, toHaveTrait: .italicFontMask)
             textStorage.addAttributes([.font: italicFont, .foregroundColor: NSColor.secondaryLabelColor], range: m.range)
             if style == .livePreview && m.range.length >= 2 {
@@ -627,7 +665,7 @@ enum MarkdownSyntaxHighlighter {
             }
         }
 
-        for m in strikeRE.matches(in: string, range: full) {
+        for m in strikeRE.matches(in: string, range: target) {
             textStorage.addAttributes([
                 .strikethroughStyle: NSUnderlineStyle.single.rawValue,
                 .foregroundColor: NSColor.secondaryLabelColor
@@ -640,7 +678,7 @@ enum MarkdownSyntaxHighlighter {
             }
         }
 
-        for m in tagRE.matches(in: string, range: full) {
+        for m in tagRE.matches(in: string, range: target) {
             textStorage.addAttribute(.foregroundColor, value: tagColor, range: m.range)
         }
 
