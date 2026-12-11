@@ -94,3 +94,57 @@ Scaffolded 2026-11-11 (phase 0). No runs yet.
   bundle was never sealed"; it needs the rebuild-from-scratch and idempotence
   detail on the next main run (this follow-up was scoped to journal and inbox).
 - wrote: this entry and the `inbox.md` proposal status; branch commit `f4f565e`.
+
+## 2026-11-14 live
+- did: post-merge run for `--no-sign`, which `main` has carried since `def6bb6`
+  (2026-11-12); the branch and its worktree are gone, removed by the caller, and
+  `main` has moved on to `a2af950`. Ran the gate twice on `main`:
+  `Scripts/build.sh --no-install --no-sign` → exit 0, `10 tests passed`, Release
+  built, `signing skipped (--no-sign)`, `signature   unsigned (linker adhoc
+  only)`; the second run was identical and printed `discarded the previous build
+  (it may carry a signature)`. After each, `Contents/_CodeSignature` was absent,
+  `codesign --verify --deep --strict` exited 1 *code object is not signed at
+  all*, and `codesign -dv --verbose=4` printed `flags=0x20002(adhoc,
+  linker-signed)`, `Sealed Resources=none`, `Internal requirements=none`. Ran
+  inline by the caller session because the subagent dispatch was rejected before
+  it started ("Free usage limit reached"), so this gate output is the caller's
+  run, not a dispatched agent's.
+- found: the flag is idempotent on a tree with build history because it deletes
+  `$BUILT_APP` before building (`Scripts/build.sh:135-142`) — "unsigned" is a
+  property of the invocation, not of what `$DERIVED` happens to hold. Also:
+  later commits renumbered `build.sh` (CONFIG 27→28, every flag one line down,
+  `--sign` 47→50), so every citation in `build-and-sign.md`, `testing.md`,
+  `known-issues.md` and the charter was remapped and read back against the file;
+  the ones in `decisions.md` are history and were left alone. And: reminders mode
+  (`5086546`, merged `a2af950`) is on `main` with no `PROGRESS.md` or
+  `README.md` mention — proposed, not fixed here.
+- wrote: `knowledge/build-and-sign.md` (flag row, gate step numbers, merged
+  status, new "rebuilds from scratch, so it is idempotent" section, arm64
+  measurement re-dated, verification recipe), `knowledge/testing.md` (gate steps,
+  `--no-sign` in the agent recipe, the 2026-11-14 recorded result),
+  `knowledge/decisions.md` (2026-11-14 entry qualifying "the gate may sign"),
+  `knowledge/known-issues.md` and `knowledge/architecture.md` and
+  `knowledge/vault-contract.md` (citation remap after the `PROGRESS.md` line
+  insert), `charter.md` (T1 recipe, the `--no-sign` trap, renumbered citations),
+  `inbox.md` (proposal merged, one new proposal, one new open question), and
+  `PROGRESS.md` (the `--no-sign` command line, which shifted its own later
+  citations by one).
+
+## 2026-11-23 live
+- did: caller-side T2 cleanup on `main`. Only `ce0683c` (2026-11-16, phase-4
+  charter promotion) had landed since the last entry. Ran the gate on the
+  current `main`: `Scripts/build.sh --no-install --no-sign` → exit 0, **10 tests
+  passed**, Release built, `signing skipped (--no-sign)`, `signature unsigned
+  (linker adhoc only)`, x86_64 arm64, install skipped. This is the gate the
+  2026-11-16 plan said nobody had run on `ab098b6` (v1.3), so that gap is now
+  closed. Widened the standing Reminders Mode proposal to cover v1.3 and carried
+  the documentation questions into `inbox.md`.
+- found: the 2026-11-14 entry recorded `main` at `a2af950`, but `ab098b6` (v1.3)
+  had merged six minutes before those commits — a correction belongs in a new
+  entry, not an edit of history. `docs/reminders-mode.md` is still untracked and
+  reads "Status: draft … Not implemented" while reminders and v1.3 have shipped;
+  `README.md:4` still says "Features (v0.2)" and `PROGRESS.md` still reads "Last
+  updated: 2026-11-12". None of that is an agent write without Eric's go-ahead.
+- wrote: `agents/mickyd/{journal,inbox}.md`. No `PROGRESS.md`, `README.md` or
+  `docs/` change: the documentation work remains the standing proposal, awaiting
+  Eric.

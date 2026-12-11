@@ -12,6 +12,10 @@ enum WikilinkMarkdown {
     private static let regex = try! NSRegularExpression(
         pattern: "(?<!!)\\[\\[([^\\]\\n]+)\\]\\]"
     )
+    /// Image / file embeds, and Obsidian callout headers. Compiled once: these
+    /// run per line of every preview render.
+    private static let embedRegex = try! NSRegularExpression(pattern: "!\\[\\[([^\\]\\n]+)\\]\\]")
+    private static let calloutRegex = try! NSRegularExpression(pattern: "^(\\s*>+\\s*)\\[!([^\\]\\s]+)\\](?:[+-])?\\s*(.*)$")
 
     /// Characters left unescaped in the `target` query value.
     private static let queryValueAllowed =
@@ -72,7 +76,7 @@ enum WikilinkMarkdown {
 
     private static func convertEmbeds(in line: String) -> String {
         guard line.contains("![[") else { return line }
-        let pattern = try! NSRegularExpression(pattern: "!\\[\\[([^\\]\\n]+)\\]\\]")
+        let pattern = embedRegex
         let ns = line as NSString
         let matches = pattern.matches(in: line, range: NSRange(location: 0, length: ns.length))
         guard !matches.isEmpty else { return line }
@@ -109,7 +113,7 @@ enum WikilinkMarkdown {
 
     private static func convertCallout(_ line: String) -> String {
         // Obsidian callout: > [!type] Optional title  (also >> nested)
-        let pattern = try! NSRegularExpression(pattern: "^(\\s*>+\\s*)\\[!([^\\]\\s]+)\\](?:[+-])?\\s*(.*)$")
+        let pattern = calloutRegex
         let ns = line as NSString
         let range = NSRange(location: 0, length: ns.length)
         guard let m = pattern.firstMatch(in: line, range: range) else { return line }

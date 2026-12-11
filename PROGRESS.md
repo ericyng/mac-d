@@ -73,6 +73,13 @@ Last updated: 2026-11-12
   focused, after granting Accessibility/Input Monitoring.
 - Custom app icon (`Icon/mac-d.svg` is the source of truth).
 
+**Updates (Sparkle, proposed on branch `agents/mickyd-2026-12-10-sparkle`)**
+- Sparkle 2 package added (`https://github.com/sparkle-project/Sparkle`).
+- `MacD/Utilities/UpdaterController.swift` wraps `SPUStandardUpdaterController`; updater starts on launch
+  (disabled during XCTest runs). "Check for Updates..." is in the app menu (`CommandGroup(after: .appInfo)`).
+- `project.yml` sets `SUFeedURL` to `appcast.xml` on `main` and a placeholder `SUPublicEDKey`.
+- Release/setup steps: `docs/updates.md`. A starter `appcast.xml` is included.
+
 ## Architecture
 
 | File | Responsibility |
@@ -211,6 +218,7 @@ cd mac-d
 Scripts/build.sh --debug --no-install   # tests + Debug build, no install, no launch
 Scripts/build.sh                        # tests, Release, sign, install to /Applications, launch
 Scripts/build.sh --no-tests --no-install  # build + sign only
+Scripts/build.sh --no-install --no-sign # tests + Release, unsigned (verification runs only)
 ```
 
 `Scripts/build.sh` regenerates the project with `xcodegen`, runs the tests,

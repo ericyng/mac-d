@@ -500,6 +500,108 @@ struct Reminder: Identifiable, Equatable {
         return names[(idx - 1) % 7]
     }
 
+    /// Copies the reminder's time of day onto `comps`, when one is set.
+    private func applyTimeComponents(_ comps: inout DateComponents) {
+        guard let time else { return }
+        let parts = time.split(separator: ":")
+        guard parts.count >= 2, let h = Int(parts[0]), let m = Int(parts[1]) else { return }
+        comps.hour = h
+        comps.minute = m
+        comps.second = 0
+    }
+
+    /// The latest monthly occurrence at or before `now`. Two months are tried
+    /// because the target day may already have passed in this one.
+    private func monthlyOccurrence(now: Date, day: Int, calendar: Calendar) -> Date? {
+        var month = now
+        for _ in 0..<2 {
+            if let range = calendar.range(of: .day, in: .month, for: month) {
+                var comps = calendar.dateComponents([.year, .month], from: month)
+                comps.day = min(day, range.count)
+                applyTimeComponents(&comps)
+                if let date = calendar.date(from: comps), date <= now { return date }
+            }
+            guard let previous = calendar.date(byAdding: .month, value: -1, to: month) else { return nil }
+            month = previous
+        }
+        return nil
+    }
+
+    /// The latest yearly occurrence at or before `now`, anchored on the month
+    /// and day of `base`.
+    private func yearlyOccurrence(now: Date, base: Date, calendar: Calendar) -> Date? {
+        let anchor = calendar.dateComponents([.month, .day], from: base)
+        var year = calendar.component(.year, from: now)
+        for _ in 0..<2 {
+            var comps = DateComponents()
+            comps.year = year
+            comps.month = anchor.month
+            comps.day = anchor.day
+            applyTimeComponents(&comps)
+            if let date = calendar.date(from: comps), date <= now { return date }
+            year -= 1
+        }
+        return nil
+    }
+
+    /// The latest interval occurrence at or before `now`.
+    private func intervalOccurrence(base: Date, now: Date, calendar: Calendar) -> Date? {
+        let component: Calendar.Component =
+            intervalUnit == "weeks" ? .weekOfYear : (intervalUnit == "months" ? .month : .day)
+        var previous = applyTime(to: base, calendar: calendar)
+        guard previous <= now else { return nil }
+        // The counter bounds the walk for a base years in the past; hitting it
+        // still leaves a valid past occurrence, which is all a due check needs.
+        var steps = 0
+        while steps < 5000,
+              let next = calendar.date(byAdding: component, value: interval, to: previous),
+              next <= now {
+            previous = next
+            steps += 1
+        }
+        return previous
+    }
+
+    /// The most recent occurrence at or before `now`, or nil when the schedule
+    /// has none. `nextDue` is always in the future, so it can never answer
+    /// "is this due now"; this can.
+    func latestOccurrence(now: Date = Date(), calendar: Calendar = .current) -> Date? {
+        guard enabled, !isSnoozed else { return nil }
+        if let end = endDate, now > end { return nil }
+        let base = lastCompleted ?? startDate ?? now
+        var result: Date?
+        switch schedule {
+        case .none:
+            guard lastCompleted == nil else { return nil }
+            result = applyTime(to: startDate ?? now, calendar: calendar)
+        case .daily:
+            result = applyTime(to: now, calendar: calendar)
+        case .weekly:
+            let days = weekdays.isEmpty ? [weekdayName(base, calendar: calendar)] : weekdays
+            var day = now
+            for _ in 0..<8 {
+                if days.contains(weekdayName(day, calendar: calendar)) {
+                    result = applyTime(to: day, calendar: calendar)
+                    break
+                }
+                day = calendar.date(byAdding: .day, value: -1, to: day)!
+            }
+        case .monthly:
+            result = monthlyOccurrence(
+                now: now,
+                day: dayOfMonth ?? calendar.component(.day, from: base),
+                calendar: calendar
+            )
+        case .yearly:
+            result = yearlyOccurrence(now: now, base: base, calendar: calendar)
+        case .interval:
+            result = intervalOccurrence(base: base, now: now, calendar: calendar)
+        }
+        guard let result, result <= now else { return nil }
+        if let end = endDate, result > end { return nil }
+        return result
+    }
+
     // MARK: - Mutation
 
     mutating func advance(now: Date = Date()) {
@@ -522,12 +624,10 @@ struct Reminder: Identifiable, Equatable {
 
     /// Marks the most recent due occurrence as done (catch-up), so a late
     /// completion doesn't skip the next period.
-    mutating func advanceCatchingUp() {
-        if let due = nextDue() {
-            lastCompleted = due
-        } else {
-            lastCompleted = Date()
-        }
+    mutating func advanceCatchingUp(now: Date = Date(), calendar: Calendar = .current) {
+        // `nextDue` is always in the future; completing it would skip the
+        // occurrence the user actually missed.
+        lastCompleted = latestOccurrence(now: now, calendar: calendar) ?? now
         snoozeUntil = nil
     }
 
@@ -558,9 +658,13 @@ struct Reminder: Identifiable, Equatable {
         }
     }
 
-    var isDue: Bool {
+    /// Whether the latest occurrence has passed and has not been completed.
+    func isDue(at now: Date, calendar: Calendar = .current) -> Bool {
         guard enabled, !isSnoozed else { return false }
-        guard let due = nextDue() else { return false }
-        return due <= Date()
+        guard let due = latestOccurrence(now: now, calendar: calendar) else { return false }
+        if let last = lastCompleted, last >= due { return false }
+        return true
     }
+
+    var isDue: Bool { isDue(at: Date()) }
 }

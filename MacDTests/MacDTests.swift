@@ -77,6 +77,40 @@ final class MacDTests: XCTestCase {
         XCTAssertTrue(output.contains("[Outside](macd-note://note?target=Outside)"))
     }
 
+    // MARK: - Reminder recurrence
+
+    private var utc: Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        return cal
+    }
+
+    private func utcDate(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ min: Int = 0) -> Date {
+        utc.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))!
+    }
+
+    func testDailyReminderIsDueAfterItsTime() {
+        let now = utcDate(2026, 12, 7, 10, 0)
+        let reminder = Reminder(title: "Water", schedule: .daily, time: "09:00")
+        XCTAssertTrue(reminder.isDue(at: now, calendar: utc))
+        XCTAssertEqual(reminder.latestOccurrence(now: now, calendar: utc), utcDate(2026, 12, 7, 9, 0))
+    }
+
+    func testCompletedReminderIsNotDueAgainUntilTomorrow() {
+        var reminder = Reminder(title: "Water", schedule: .daily, time: "09:00")
+        reminder.lastCompleted = utcDate(2026, 12, 7, 10, 0)
+        XCTAssertFalse(reminder.isDue(at: utcDate(2026, 12, 7, 11, 0), calendar: utc))
+        XCTAssertTrue(reminder.isDue(at: utcDate(2026, 12, 8, 9, 30), calendar: utc))
+    }
+
+    func testCatchUpCompletesTheMissedOccurrenceNotTheNextOne() {
+        var reminder = Reminder(title: "Water", schedule: .daily, time: "09:00")
+        let now = utcDate(2026, 12, 7, 10, 0)
+        reminder.advanceCatchingUp(now: now, calendar: utc)
+        XCTAssertEqual(reminder.lastCompleted, utcDate(2026, 12, 7, 9, 0))
+        XCTAssertEqual(reminder.nextDue(now: now, calendar: utc), utcDate(2026, 12, 8, 9, 0))
+    }
+
     // MARK: - Instrumented performance measurements
 
     func testInstrumentParsePerformance() throws {

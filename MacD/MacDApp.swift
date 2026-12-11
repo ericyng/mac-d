@@ -10,6 +10,7 @@ import SwiftUI
 @main
 struct MacDApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var updaterController = UpdaterController()
 
     var body: some Scene {
         WindowGroup("MacD", id: "main") {
@@ -22,6 +23,12 @@ struct MacDApp: App {
         }
         .defaultSize(width: 360, height: 520)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates...") {
+                    updaterController.checkForUpdates()
+                }
+                .disabled(!updaterController.canCheckForUpdates)
+            }
             CommandMenu("MacD") {
                 Button("Command Palette") {
                     NotificationCenter.default.post(name: .toggleCommandPalette, object: nil)

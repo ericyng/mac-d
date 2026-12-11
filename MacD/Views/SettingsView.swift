@@ -114,12 +114,12 @@ private struct GeneralSettingsView: View {
                 Toggle("Enable notifications", isOn: $settings.remindersNotifications)
                 LabeledContent("Quiet hours start") {
                     Stepper(value: $settings.remindersQuietStart, in: 0...23) {
-                        Text("\\(settings.remindersQuietStart):00")
+                        Text("\(settings.remindersQuietStart):00")
                     }
                 }
                 LabeledContent("Quiet hours end") {
                     Stepper(value: $settings.remindersQuietEnd, in: 0...23) {
-                        Text("\\(settings.remindersQuietEnd):00")
+                        Text("\(settings.remindersQuietEnd):00")
                     }
                 }
             }

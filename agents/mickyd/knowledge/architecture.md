@@ -14,7 +14,7 @@ moves, fix the line number rather than dropping the source.
   (`MacD/Views/EditorView.swift:15`) and chooses the render style
   (`EditorView.swift:71`).
 - `MacD.xcodeproj` is generated from `project.yml` and is **committed**;
-  `xcodegen generate` rewrites it (`PROGRESS.md:239-240`).
+  `xcodegen generate` rewrites it (`PROGRESS.md:240-241`).
 
 ## What owns what
 
@@ -61,7 +61,7 @@ Line counts: `wc -l` over `MacD/**/*.swift` on 2026-11-11.
   `VaultWatcher.swift:76`.
 - The app suppresses its own writes for 1.0 s so autosave does not cause a
   rescan loop — `VaultStore.swift:832-834`. **Any new write path must call
-  `suppressWatcherBriefly()` first** (`PROGRESS.md:236`).
+  `suppressWatcherBriefly()` first** (`PROGRESS.md:237`).
 
 ## Editor internals
 
@@ -87,7 +87,7 @@ See `vault-contract.md` for the promises; this is the mechanism.
 - The vault root is canonicalized with `realpath(3)` so a vault opened through a
   symlink (`/tmp`) has canonical note paths — `VaultScanner.swift:52-55`,
   `VaultStore.swift:54-56`. **Build new note URLs from `vaultRoot`, not
-  `vaultURL`** (`PROGRESS.md:234-235`).
+  `vaultURL`** (`PROGRESS.md:235-236`).
 - The bookmark lives in `UserDefaults` under `vaultBookmark`, security-scoped —
   `VaultStore.swift:60-66,95,105`.
 - `--vault <path>` or `MACD_VAULT` beats the bookmark and is not persisted —

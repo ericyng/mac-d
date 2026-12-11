@@ -19,6 +19,7 @@ A native macOS app for reading and editing Markdown files in an Obsidian-style v
 - Search notes
 - Live file watching: external changes from Obsidian, iCloud, or another editor refresh the vault and reload the open note (FSEvents, debounced)
 - Menu bar extra: Show MacD, New Quick Note (⇧⌘N), Quit
+- Sparkle 2 update checks (Developer ID distribution; see [`docs/updates.md`](docs/updates.md))
 - Custom app icon (see `Icon/`)
 
 ## Performance

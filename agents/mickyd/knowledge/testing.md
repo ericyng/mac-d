@@ -40,19 +40,19 @@ a green run.
 ## What a green gate proves
 
 `Scripts/build.sh` runs `xcodebuild … test` in Debug and fails on a non-zero exit
-(`Scripts/build.sh:98-110`), then builds the requested configuration
-(`:118-138`), signs (`:141-169`) and verifies the bundle (`:172-191`). So green
-means:
+(`Scripts/build.sh:111-130`), then builds the requested configuration
+(`:133-159`), signs — or, under `--no-sign`, confirms nothing sealed the bundle
+(`:162-192`) — and verifies the bundle (`:195-229`). So green means:
 
 - compiles with no errors in Debug (tests) and in the built configuration;
 - those ten tests pass;
-- the produced bundle has the right id, executable, version and a verifying
-  signature.
+- the produced bundle has the right id, executable and version, and either a
+  verifying signature or (with `--no-sign`) no seal at all.
 
 It does **not** prove:
 
 - no UI regressions — there are no UI or snapshot tests;
-- no warnings. Warnings are printed (`Scripts/build.sh:133`) but never fail the
+- no warnings. Warnings are printed (`Scripts/build.sh:155`) but never fail the
   build. A green run is not a warning-free run.
 - anything about the vault contract beyond the six unit tests above — the
   watcher, scanner, iCloud skipping and live preview have no tests.
@@ -60,28 +60,36 @@ It does **not** prove:
 ## Running the gate as an agent
 
 ```bash
-Scripts/build.sh --no-install      # tests + Release build, no install, no launch
-Scripts/check.sh                   # does not exist in this repo
+Scripts/build.sh --no-install --no-sign   # tests + Release build, no install, no launch, unsealed
+Scripts/check.sh                          # does not exist in this repo
 ```
 
 - Always pass `--no-install`; the default installs to /Applications and launches
-  (`Scripts/build.sh:29-31,235-242`).
-- `--no-install` exits before install and launch (`Scripts/build.sh:194-198`), so
+  (`Scripts/build.sh:30-33,272-280`).
+- `--no-install` exits before install and launch (`Scripts/build.sh:232-236`), so
   "no launch" comes from that early exit, not from `--no-launch` — `--no-launch`
   only affects the path after an install actually happens.
-- Signing still runs. On this Mac no local identity exists, so the gate falls back
-  to ad hoc and touches no keychain; see `build-and-sign.md`.
+- `--no-sign` (`Scripts/build.sh:48`) skips the signing step, so the run cannot
+  reach a keychain at all; it refuses to combine with install (`:68-72`) and
+  asserts the seal is absent (`:196-202`). Without it the gate signs: on this Mac
+  no local identity exists, so it falls back to ad hoc and touches no keychain;
+  see `build-and-sign.md`.
 - The test step starts the app binary as the test host: `TEST_HOST` is
   `MacD.app/Contents/MacOS/MacD` (`project.yml:47-48`). That is the host process,
   not an app launch into the session, and MacD taps no input.
-- `--no-tests` exists (`Scripts/build.sh:43`) but a run without tests is **not** a
+- `--no-tests` exists (`Scripts/build.sh:45`) but a run without tests is **not** a
   green gate. Do not use it to make a run pass.
 - The gate regenerates the committed `MacD.xcodeproj` via `xcodegen`
-  (`Scripts/build.sh:90-91`) and writes `build/DerivedData` (gitignored,
+  (`Scripts/build.sh:102-108`) and writes `build/DerivedData` (gitignored,
   `.gitignore:5-6`). Expect a possibly dirty tree from the pbxproj.
 
 ## Recorded results
 
+- 2026-11-14 (`main` at `a2af950`): `Scripts/build.sh --no-install --no-sign`
+  twice in a row → both exit 0, 10 tests passed, Release build for arm64 +
+  x86_64, `signature   unsigned (linker adhoc only)`, `Contents/_CodeSignature`
+  absent after each. The second run printed `discarded the previous build`,
+  which is how the flag keeps the result independent of an earlier signed build.
 - 2026-11-12: `Scripts/build.sh --no-install` → 10 tests passed, Release build
   for arm64 + x86_64, ad hoc signature verified. No local identity on this Mac.
 - 2026-11-07: Debug build succeeds with no Swift warnings; settings harness,
