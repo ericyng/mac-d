@@ -18,6 +18,7 @@
 		6A5F4F79D2505D3B4FC83DA7 /* VaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DB635EE2DE959EB493BC9EE /* VaultStore.swift */; };
 		89E75FBB8028D8DD5C83BAAF /* ReminderScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 561691559D755067E1C32F1B /* ReminderScheduler.swift */; };
 		94B1D5EA2C150E492F3EBA66 /* WikilinkMarkdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42FBF5EC8DA775241DDC7B29 /* WikilinkMarkdown.swift */; };
+		97F04E00F298081E70856D99 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 26336C531B03FB5FB6B90283 /* Sparkle */; };
 		A767234B20DBC35F8B9401DD /* Reminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34F68E72162830D853016DCD /* Reminder.swift */; };
 		AC8E343E067045EEED82DC66 /* Note.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF157CD1CAB0F20BD651975 /* Note.swift */; };
 		BD3419E20B00EDFC7E379BD1 /* CommandPaletteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2A3C816E21A9B54123E7E06 /* CommandPaletteView.swift */; };
@@ -25,6 +26,7 @@
 		C63CB26C84094294288D77A3 /* MarkdownTextEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15D4DB60636F2F169E7AC9D1 /* MarkdownTextEditor.swift */; };
 		DF7BCD5F4E1A77DF57F6CE9C /* RemindersWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0FCD6E7290A335270CAB57 /* RemindersWindowView.swift */; };
 		E0116D21A6FED5D9111C3498 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 570672A7EB7B474F05D37C69 /* AppSettings.swift */; };
+		E33282EAB716141E11D96622 /* UpdaterController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A4D1D47E3D4D3D0AB0626AA /* UpdaterController.swift */; };
 		E4D172215A4D5C70EBA70D92 /* VaultScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = D17F11D6F49BFD48769406E7 /* VaultScanner.swift */; };
 		E802A82F80B8D0591D05B999 /* MacDApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE09FB8F03D6DA71E31D7964 /* MacDApp.swift */; };
 		FDC9E08F8776D3CCED0F6F8D /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24C8E206601624C8E049D995 /* SettingsView.swift */; };
@@ -54,6 +56,7 @@
 		5A749601A7D6153FBA36F4DF /* MacD.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MacD.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		716B615B8B6C9E79B8427650 /* MacD.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MacD.entitlements; sourceTree = "<group>"; };
 		74DFF3125279589CD50D794C /* EditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorView.swift; sourceTree = "<group>"; };
+		7A4D1D47E3D4D3D0AB0626AA /* UpdaterController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdaterController.swift; sourceTree = "<group>"; };
 		83E6CD2AFEAC15E784D77144 /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
 		899FFA9BFCC9A4A159B56CA7 /* MacDTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDTests.swift; sourceTree = "<group>"; };
 		8EB1FA497C01EAD205351143 /* MacDTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MacDTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -74,6 +77,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				2C4739AEFD8A0548028D1DB7 /* MarkdownUI in Frameworks */,
+				97F04E00F298081E70856D99 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -121,6 +125,7 @@
 			isa = PBXGroup;
 			children = (
 				561691559D755067E1C32F1B /* ReminderScheduler.swift */,
+				7A4D1D47E3D4D3D0AB0626AA /* UpdaterController.swift */,
 				D17F11D6F49BFD48769406E7 /* VaultScanner.swift */,
 				E69C3E298BB1E1DD67E374CB /* VaultTagIndexer.swift */,
 				EC8304222D4257E00B14BBD4 /* VaultWatcher.swift */,
@@ -176,6 +181,7 @@
 			name = MacD;
 			packageProductDependencies = (
 				4DD00625F155386751C516C6 /* MarkdownUI */,
+				26336C531B03FB5FB6B90283 /* Sparkle */,
 			);
 			productName = MacD;
 			productReference = 5A749601A7D6153FBA36F4DF /* MacD.app */;
@@ -221,6 +227,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				1F5CF12F7DCA61E80EAFEE4D /* XCRemoteSwiftPackageReference "MarkdownUI" */,
+				2D273DDB6CA51D521CE975CD /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 63A7CAC314C8DF4EF34FF278 /* Products */;
@@ -270,6 +277,7 @@
 				DF7BCD5F4E1A77DF57F6CE9C /* RemindersWindowView.swift in Sources */,
 				FDC9E08F8776D3CCED0F6F8D /* SettingsView.swift in Sources */,
 				01D6D1D7D174275B51D9B9D6 /* SidebarView.swift in Sources */,
+				E33282EAB716141E11D96622 /* UpdaterController.swift in Sources */,
 				E4D172215A4D5C70EBA70D92 /* VaultScanner.swift in Sources */,
 				6A5F4F79D2505D3B4FC83DA7 /* VaultStore.swift in Sources */,
 				13285F77F93A93D3DD1B1E37 /* VaultTagIndexer.swift in Sources */,
@@ -364,6 +372,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = MacD;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_SUEnableAutomaticChecks = YES;
+				INFOPLIST_KEY_SUFeedURL = "https://raw.githubusercontent.com/ericyng/mac-d/main/appcast.xml";
+				INFOPLIST_KEY_SUPublicEDKey = REPLACE_WITH_SPARKLE_EDDSA_PUBLIC_KEY;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -478,6 +489,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = MacD;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_SUEnableAutomaticChecks = YES;
+				INFOPLIST_KEY_SUFeedURL = "https://raw.githubusercontent.com/ericyng/mac-d/main/appcast.xml";
+				INFOPLIST_KEY_SUPublicEDKey = REPLACE_WITH_SPARKLE_EDDSA_PUBLIC_KEY;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -530,9 +544,22 @@
 				minimumVersion = 2.4.0;
 			};
 		};
+		2D273DDB6CA51D521CE975CD /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.0.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		26336C531B03FB5FB6B90283 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2D273DDB6CA51D521CE975CD /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
 		4DD00625F155386751C516C6 /* MarkdownUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 1F5CF12F7DCA61E80EAFEE4D /* XCRemoteSwiftPackageReference "MarkdownUI" */;
